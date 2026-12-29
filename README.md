@@ -2,13 +2,24 @@
 
 Outil de sauvegarde et de restauration de la configuration d'un PC Windows 11 : logiciels, réglages et fichiers de configuration. On coche ce qu'on veut garder, l'outil le sauvegarde chiffré, puis le remet en place sur un nouveau PC ou un nouveau compte Windows.
 
-> **État : en développement.** L'outil sait inventorier un PC, le sauvegarder dans une archive chiffrée et la restaurer, en ligne de commande. Il n'a pas encore été essayé sur un vrai compte neuf : gardez une autre sauvegarde.
+> **État : version de test.** Toutes les fonctions prévues sont écrites et testées automatiquement, mais la restauration n'a pas encore été essayée sur un vrai compte neuf. Gardez une autre sauvegarde.
+
+## Démarrer
+
+1. Téléchargez le projet (**Code > Download ZIP**) et décompressez-le.
+2. Lancez `RelicBox.cmd`. Il propose d'installer ce qui manque : PowerShell 7, age, restic et rclone.
+3. Créez votre clé de récupération, choisissez une destination, puis sauvegardez.
+
+Pour essayer la restauration sans risque : [essai sur un compte jetable](docs/essai-nouveau-compte.md).
+
+## Documentation
 
 - [Cahier des charges](docs/cahier-des-charges.md)
 - [Spécification](docs/specification.md)
+- [Créer un module](docs/creer-un-module.md)
 - [Schémas JSON](schemas) et [exemples](examples)
 
-## Utilisation
+## En ligne de commande
 
 Il faut Windows 11 et PowerShell 7.5 ou plus récent (`winget install Microsoft.PowerShell`), et age pour les sauvegardes (`winget install FiloSottile.age`). Aucun droit administrateur n'est nécessaire.
 
@@ -48,11 +59,11 @@ Invoke-Pester tests
 - [x] 1. Spécification
 - [x] 2. Découverte en ligne de commande
 - [x] 3. Modules de base et archive chiffrée
-- [ ] 4. Moteur restic, destination locale puis Google Drive
-- [ ] 5. Planification
-- [ ] 6. Interface graphique
-- [ ] 7. Catalogue, documentation et modèle de module
-- [ ] 8. Tests en machine virtuelle
+- [x] 4. Moteur restic, destination locale puis Google Drive
+- [x] 5. Planification
+- [x] 6. Interface graphique
+- [x] 7. Catalogue, documentation et modèle de module
+- [ ] 8. Essai réel sur un nouveau compte Windows
 
 ## Clé de récupération
 

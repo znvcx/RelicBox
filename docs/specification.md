@@ -51,7 +51,7 @@ La simulation affiche ce plan, et la restauration exécute le même plan. Une op
 
 - Il ne contient jamais la valeur d'un secret, ni l'empreinte d'un élément sensible : l'empreinte d'un secret court permettrait de le deviner.
 - `state: absent` désigne un élément coché auparavant et qui n'existe plus.
-- Un élément qu'aucun module ne connaît a `module: null` et la catégorie `unclassified` (« À classer »). Il est décoché par défaut.
+- Un élément qu'aucun module ne connaît a `module: null` et la catégorie `unclassified` (« À classer »). Il est décoché par défaut. S'il est coché, son dossier est copié tel quel.
 - La comparaison de deux inventaires donne les éléments ajoutés, supprimés et modifiés. Si un module n'a pas pu finir, ses éléments manquants sont « non vérifiés », pas « supprimés ».
 - Lors d'une sauvegarde automatique, un nouvel élément n'est jamais ajouté en silence : il est signalé et attend un choix.
 
@@ -63,6 +63,8 @@ Chaque exécution crée deux instantanés, avec le même horodatage :
 
 1. `kind:files` : les fichiers, lus directement à leur emplacement ;
 2. `kind:manifest` : le manifeste, envoyé à restic par l'entrée standard. Il contient l'identifiant de l'instantané des fichiers.
+
+Chaque compte Windows a son propre mot de passe d'accès au dépôt. La lecture se fait sans verrou, pour qu'un compte sans droit d'écriture puisse restaurer.
 
 Les deux portent les étiquettes `relicbox` et `profile:<profileId>`. Une sauvegarde sans manifeste est incomplète et n'est jamais proposée à la restauration.
 
@@ -167,7 +169,7 @@ Essais avec restic 0.20.0, PowerShell 7.7.1 et age, sur des données factices :
 - déchiffrement age avec une clé fournie par l'entrée standard ;
 - validation JSON Schema 2020-12 par `Test-Json`, sans dépendance.
 
-Restent à vérifier : Google Drive, Windows 10, déclencheur d'ouverture de session, élévation depuis un compte standard.
+Restent à vérifier en conditions réelles : Google Drive, Windows 10, enregistrement de la tâche planifiée, point de restauration, élévation depuis un compte standard.
 
 ## 11. Décisions validées
 

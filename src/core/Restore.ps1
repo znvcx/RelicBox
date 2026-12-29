@@ -19,7 +19,7 @@ function New-RBRestorePlan {
     foreach ($saved in $Archive.Manifest.modules) {
         $items = @($saved.items | Where-Object { $id = $_.id; $Include | Where-Object { $id -like $_ } })
         if (-not $items) { continue }
-        if ($saved.id -eq $script:UndoModule) {
+        if ($saved.id -in $script:UndoModule, $script:LooseModule) {
             foreach ($item in $items) { Get-RBStandardOperations $Context $item | ForEach-Object { $_.Module = $saved.id; $_ } }
             continue
         }
@@ -207,7 +207,7 @@ function Test-RBRestore {
     foreach ($saved in $Archive.Manifest.modules) {
         $items = @($saved.items | Where-Object { $id = $_.id; $Include | Where-Object { $id -like $_ } })
         if (-not $items) { continue }
-        if ($saved.id -eq $script:UndoModule) {
+        if ($saved.id -in $script:UndoModule, $script:LooseModule) {
             $items | ForEach-Object { Get-RBStandardOperations $Context $_ } | ConvertTo-RBVerification
             continue
         }

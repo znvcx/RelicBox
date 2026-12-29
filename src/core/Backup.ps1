@@ -1,5 +1,7 @@
 # Sauvegarde : détection, sélection, collecte, archive.
 
+$script:LooseModule = 'unclassified'
+
 function Get-RBEntryFiles {
     <# Fichiers réels d'une entrée, sans caches, liens ni motifs exclus. #>
     param([Parameter(Mandatory)]$Entry, [Parameter(Mandatory)]$Context, [string[]]$Exclude = @())
@@ -90,6 +92,17 @@ function New-RBBackup {
         if ($report.status -ne 'ok') { $manifest.status = 'partial' }
         $manifest.modules += $report
     }
+    # « À classer » : aucun module ne connaît ces dossiers. Choisis explicitement, ils sont copiés tels quels.
+    $loose = @(foreach ($id in $Config.include | Where-Object { $_ -match '^_unclassified:(UserProfile|RoamingAppData|LocalAppData)/([^/*?]+)$' }) {
+            $null = $id -match '^_unclassified:(\w+)/(.+)$'
+            $name = $Matches[2]
+            $path = Join-Path $Context.Roots[$Matches[1]] $name
+            if (-not (Test-Path -LiteralPath $path)) { continue }
+            $entry = New-RBPathEntry $Context $path
+            foreach ($file in Get-RBEntryFiles $entry $Context) { $files[$file.Portable] = $file.Path }
+            [ordered]@{ id = $id; name = $name; sensitive = $true; entries = @($entry) }
+        })
+    if ($loose) { $manifest.modules += [ordered]@{ id = $script:LooseModule; version = $script:CoreVersion; dataVersion = 1; status = 'ok'; items = $loose } }
     if ($OnProgress) { & $OnProgress (Get-RBText 'backup.writing') }
     $result = if ($Repository) { Write-RBSnapshot $manifest $files $Repository } else { Write-RBArchive $manifest $files $Config.recipient $Path }
     $result | Add-Member -NotePropertyMembers @{

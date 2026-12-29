@@ -1,0 +1,204 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="RelicBox" Width="1120" Height="760" MinWidth="900" MinHeight="600" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14">
+  <Window.Resources>
+    <Style x:Key="Title" TargetType="TextBlock"><Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,4"/></Style>
+    <Style x:Key="Hint" TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/><Setter Property="Margin" Value="0,0,0,12"/></Style>
+    <Style x:Key="Section" TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,4"/></Style>
+    <Style x:Key="Card" TargetType="Border"><Setter Property="Padding" Value="16"/><Setter Property="Margin" Value="0,0,0,12"/><Setter Property="CornerRadius" Value="6"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/></Style>
+    <Style x:Key="Tab" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}"><Setter Property="Padding" Value="12,8"/></Style>
+    <DataTemplate x:Key="ItemRow">
+      <Grid Margin="0,3">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="90"/></Grid.ColumnDefinitions>
+        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Name}" MinWidth="0" VerticalAlignment="Center" Margin="0,0,10,0"/>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="{Binding Detail}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        </StackPanel>
+        <Border Grid.Column="2" Visibility="{Binding BadgeVisibility}" CornerRadius="4" Padding="6,1" Margin="8,0" VerticalAlignment="Center" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
+          <TextBlock Text="{Binding Badge}" FontSize="12" Foreground="{DynamicResource SystemFillColorCautionBrush}"/>
+        </Border>
+        <TextBlock Grid.Column="3" Text="{Binding SizeText}" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+      </Grid>
+    </DataTemplate>
+    <Style x:Key="Rows" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Focusable" Value="False"/><Setter Property="Padding" Value="10,2"/></Style>
+  </Window.Resources>
+  <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <DockPanel Margin="8,16,0,8">
+      <TextBlock DockPanel.Dock="Top" Text="RelicBox" FontSize="20" FontWeight="SemiBold" Margin="12,0,0,16"/>
+      <ListBox x:Name="Nav" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource Tab}" SelectedIndex="0">
+        <ListBoxItem Tag="PageBackup" Content="{{ui.nav.backup}}"/>
+        <ListBoxItem Tag="PageRestore" Content="{{ui.nav.restore}}"/>
+        <ListBoxItem Tag="PageDestination" Content="{{ui.nav.destination}}"/>
+        <ListBoxItem Tag="PageSchedule" Content="{{ui.nav.schedule}}"/>
+        <ListBoxItem Tag="PageModules" Content="{{ui.nav.modules}}"/>
+        <ListBoxItem Tag="PageLog" Content="{{ui.nav.log}}"/>
+      </ListBox>
+    </DockPanel>
+
+    <Grid Grid.Column="1" x:Name="Pages" Margin="20,16,20,8">
+      <!-- Sauvegarde -->
+      <DockPanel x:Name="PageBackup">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}" Text="{{ui.backup.title}}"/>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" x:Name="BackupHint" Text="{{ui.backup.hint}}"/>
+        <Border DockPanel.Dock="Top" Style="{StaticResource Card}" x:Name="SetupCard">
+          <DockPanel>
+            <Button x:Name="SetupButton" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0"/>
+            <TextBlock x:Name="SetupText" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          </DockPanel>
+        </Border>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+          <Button x:Name="AnalyzeButton" Content="{{ui.backup.analyze}}"/>
+          <TextBlock x:Name="SelectionText" VerticalAlignment="Center" Margin="16,0"/>
+          <Button x:Name="BackupButton" DockPanel.Dock="Right" Content="{{ui.backup.now}}" Style="{DynamicResource AccentButtonStyle}"/>
+          <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="{{ui.backup.export}}" Margin="0,0,8,0"/>
+        </DockPanel>
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <ListBox x:Name="Categories" AutomationProperties.Name="{{ui.backup.categories}}" Margin="0,0,12,0" DisplayMemberPath="Label"/>
+          <DockPanel Grid.Column="1">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+              <Button x:Name="SelectNoneButton" DockPanel.Dock="Right" Content="{{ui.none}}" Margin="8,0,0,0"/>
+              <Button x:Name="SelectAllButton" DockPanel.Dock="Right" Content="{{ui.all}}" Margin="8,0,0,0"/>
+              <TextBlock Text="{{ui.search}}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <TextBox x:Name="Search" AutomationProperties.Name="{{ui.search}}"/>
+            </DockPanel>
+            <ListBox x:Name="Items" ItemTemplate="{StaticResource ItemRow}" ItemContainerStyle="{StaticResource Rows}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel"/>
+          </DockPanel>
+        </Grid>
+      </DockPanel>
+
+      <!-- Restauration -->
+      <DockPanel x:Name="PageRestore" Visibility="Collapsed">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}" Text="{{ui.restore.title}}"/>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{{ui.restore.hint}}"/>
+        <Border DockPanel.Dock="Top" Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Section}" Text="{{ui.restore.step1}}"/>
+            <DockPanel Margin="0,0,0,8">
+              <Button x:Name="SourceDrive" DockPanel.Dock="Right" Content="Google Drive" Margin="8,0,0,0"/>
+              <Button x:Name="SourceArchive" DockPanel.Dock="Right" Content="{{ui.restore.archive}}" Margin="8,0,0,0"/>
+              <Button x:Name="SourceFolder" DockPanel.Dock="Right" Content="{{ui.restore.folder}}" Margin="8,0,0,0"/>
+              <TextBox x:Name="SourcePath" AutomationProperties.Name="{{ui.restore.source}}"/>
+            </DockPanel>
+            <DockPanel>
+              <Button x:Name="OpenButton" DockPanel.Dock="Right" Content="{{ui.restore.open}}" Margin="8,0,0,0"/>
+              <TextBlock Text="{{ui.key.label}}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <PasswordBox x:Name="SourceKey" AutomationProperties.Name="{{ui.key.label}}"/>
+            </DockPanel>
+            <DockPanel x:Name="SnapshotRow" Margin="0,8,0,0" Visibility="Collapsed">
+              <Button x:Name="LoadButton" DockPanel.Dock="Right" Content="{{ui.restore.load}}" Margin="8,0,0,0"/>
+              <TextBlock Text="{{ui.restore.date}}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <ComboBox x:Name="Snapshots" DisplayMemberPath="Label" AutomationProperties.Name="{{ui.restore.date}}"/>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+          <Button x:Name="RestoreAllButton" Content="{{ui.all}}"/>
+          <Button x:Name="RestoreNoneButton" Content="{{ui.none}}" Margin="8,0,0,0"/>
+          <Button x:Name="RestoreButton" DockPanel.Dock="Right" Content="{{ui.restore.run}}" Style="{DynamicResource AccentButtonStyle}" IsEnabled="False"/>
+          <Button x:Name="PlanButton" DockPanel.Dock="Right" Content="{{ui.restore.plan}}" Margin="0,0,8,0" IsEnabled="False"/>
+        </DockPanel>
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Section}" Text="{{ui.restore.step2}}"/>
+            <ListBox x:Name="RestoreItems" ItemTemplate="{StaticResource ItemRow}" ItemContainerStyle="{StaticResource Rows}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel"/>
+          </DockPanel>
+          <DockPanel Grid.Column="2">
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Section}" x:Name="ReportTitle" Text="{{ui.restore.step3}}"/>
+            <TextBox x:Name="Report" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" AutomationProperties.Name="{{ui.restore.step3}}"/>
+          </DockPanel>
+        </Grid>
+      </DockPanel>
+
+      <!-- Destination -->
+      <ScrollViewer x:Name="PageDestination" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+          <TextBlock Style="{StaticResource Title}" Text="{{ui.nav.destination}}"/>
+          <TextBlock Style="{StaticResource Hint}" x:Name="DestinationText"/>
+          <Border Style="{StaticResource Card}"><StackPanel>
+            <TextBlock Style="{StaticResource Section}" Text="{{ui.key.title}}"/>
+            <TextBlock Style="{StaticResource Hint}" x:Name="KeyText"/>
+            <Button x:Name="KeyButton" HorizontalAlignment="Left"/>
+          </StackPanel></Border>
+          <Border Style="{StaticResource Card}"><StackPanel>
+            <TextBlock Style="{StaticResource Section}" Text="{{ui.dest.folder}}"/>
+            <TextBlock Style="{StaticResource Hint}" Text="{{ui.dest.folderHint}}"/>
+            <DockPanel>
+              <Button x:Name="FolderUse" DockPanel.Dock="Right" Content="{{ui.dest.use}}" Margin="8,0,0,0"/>
+              <Button x:Name="FolderBrowse" DockPanel.Dock="Right" Content="{{ui.browse}}" Margin="8,0,0,0"/>
+              <TextBox x:Name="FolderPath" AutomationProperties.Name="{{ui.dest.folder}}"/>
+            </DockPanel>
+          </StackPanel></Border>
+          <Border Style="{StaticResource Card}"><StackPanel>
+            <TextBlock Style="{StaticResource Section}" Text="Google Drive"/>
+            <TextBlock Style="{StaticResource Hint}" Text="{{ui.dest.driveHint}}"/>
+            <Button x:Name="DriveUse" HorizontalAlignment="Left" Content="{{ui.dest.drive}}"/>
+          </StackPanel></Border>
+          <Border Style="{StaticResource Card}"><StackPanel>
+            <TextBlock Style="{StaticResource Section}" Text="{{ui.dest.retention}}"/>
+            <TextBlock Style="{StaticResource Hint}" Text="{{ui.dest.retentionHint}}"/>
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="{{ui.dest.daily}}" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBox x:Name="KeepDaily" Width="60" AutomationProperties.Name="{{ui.dest.daily}}"/>
+              <TextBlock Text="{{ui.dest.weekly}}" VerticalAlignment="Center" Margin="16,0,8,0"/><TextBox x:Name="KeepWeekly" Width="60" AutomationProperties.Name="{{ui.dest.weekly}}"/>
+              <TextBlock Text="{{ui.dest.monthly}}" VerticalAlignment="Center" Margin="16,0,8,0"/><TextBox x:Name="KeepMonthly" Width="60" AutomationProperties.Name="{{ui.dest.monthly}}"/>
+              <Button x:Name="RetentionSave" Content="{{ui.save}}" Margin="16,0,0,0"/>
+            </StackPanel>
+          </StackPanel></Border>
+          <Border Style="{StaticResource Card}"><StackPanel>
+            <TextBlock Style="{StaticResource Section}" Text="{{ui.dest.portable}}"/>
+            <TextBlock Style="{StaticResource Hint}" Text="{{ui.dest.portableHint}}"/>
+            <Button x:Name="PortableButton" HorizontalAlignment="Left" Content="{{ui.dest.portableButton}}"/>
+          </StackPanel></Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Planification -->
+      <StackPanel x:Name="PageSchedule" Visibility="Collapsed">
+        <TextBlock Style="{StaticResource Title}" Text="{{ui.schedule.title}}"/>
+        <TextBlock Style="{StaticResource Hint}" x:Name="ScheduleText"/>
+        <Border Style="{StaticResource Card}"><StackPanel>
+          <StackPanel Orientation="Horizontal"><CheckBox x:Name="Daily" Content="{{ui.schedule.daily}}" VerticalAlignment="Center"/><TextBox x:Name="DailyTime" Width="80" Margin="12,0,0,0" Text="12:00" AutomationProperties.Name="{{ui.schedule.time}}"/></StackPanel>
+          <CheckBox x:Name="AtLogOn" Content="{{ui.schedule.logon}}" Margin="0,8,0,16"/>
+          <Button x:Name="ScheduleSave" HorizontalAlignment="Left" Content="{{ui.save}}" Style="{DynamicResource AccentButtonStyle}"/>
+        </StackPanel></Border>
+        <TextBlock Style="{StaticResource Hint}" Text="{{ui.schedule.hint}}"/>
+      </StackPanel>
+
+      <!-- Modules -->
+      <DockPanel x:Name="PageModules" Visibility="Collapsed">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}" Text="{{ui.nav.modules}}"/>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{{ui.modules.hint}}"/>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+          <Button x:Name="ModuleCatalog" Content="{{ui.modules.catalog}}"/>
+          <Button x:Name="ModuleInstall" Content="{{ui.modules.install}}" Margin="8,0,0,0"/>
+          <Button x:Name="ModuleNew" Content="{{ui.modules.new}}" Margin="8,0,0,0"/>
+          <Button x:Name="ModuleRemove" DockPanel.Dock="Right" Content="{{ui.modules.remove}}" IsEnabled="False"/>
+        </DockPanel>
+        <ListView x:Name="ModuleList" AutomationProperties.Name="{{ui.nav.modules}}"><ListView.View><GridView>
+          <GridViewColumn Header="{{ui.modules.name}}" Width="240" DisplayMemberBinding="{Binding Name}"/>
+          <GridViewColumn Header="{{ui.modules.version}}" Width="80" DisplayMemberBinding="{Binding Badge}"/>
+          <GridViewColumn Header="{{ui.modules.origin}}" Width="140" DisplayMemberBinding="{Binding SizeText}"/>
+          <GridViewColumn Header="{{ui.modules.description}}" Width="400" DisplayMemberBinding="{Binding Detail}"/>
+        </GridView></ListView.View></ListView>
+      </DockPanel>
+
+      <!-- Journal -->
+      <DockPanel x:Name="PageLog" Visibility="Collapsed">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}" Text="{{ui.nav.log}}"/>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{{ui.log.hint}}"/>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False"><Button x:Name="LogRefresh" Content="{{ui.log.refresh}}"/><Button x:Name="LogFolder" Content="{{ui.log.folder}}" Margin="8,0,0,0"/></DockPanel>
+        <TextBox x:Name="LogText" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" VerticalContentAlignment="Top" AutomationProperties.Name="{{ui.nav.log}}"/>
+      </DockPanel>
+    </Grid>
+
+    <DockPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="20,0,20,12">
+      <ProgressBar x:Name="Progress" DockPanel.Dock="Right" Width="180" Height="4" IsIndeterminate="True" Visibility="Hidden" VerticalAlignment="Center"/>
+      <TextBlock x:Name="Status" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+    </DockPanel>
+  </Grid>
+</Window>
