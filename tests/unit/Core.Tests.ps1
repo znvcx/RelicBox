@@ -1,4 +1,4 @@
-#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
+﻿#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
 
 BeforeAll {
     $repo = Split-Path (Split-Path $PSScriptRoot)
@@ -48,6 +48,9 @@ Describe 'Chemins portables' {
     }
     It 'refuse <_>' -ForEach '{UserProfile}/../b', '{UserProfile}/x\..\..\b', '{Inconnu}/x', 'C:\x', '{UserProfile}/C:/x' {
         { Resolve-RBPortablePath $_ $roots } | Should -Throw
+    }
+    It 'refuse une clé de registre hors HKCU <_>' -ForEach 'HKLM\Software\Test', 'HKCU\..\Test', 'HKCU\Software\..\..\Test' {
+        { Get-RBRegistryPath @{ Hkcu = 'HKCU:' } $_ } | Should -Throw
     }
 }
 

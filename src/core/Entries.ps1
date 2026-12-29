@@ -1,4 +1,4 @@
-# Entrées sauvegardées (Collect) et opérations de restauration (Restore), communes à tous les modules.
+﻿# Entrées sauvegardées (Collect) et opérations de restauration (Restore), communes à tous les modules.
 
 function New-RBCollected {
     <# Résultat de Collect pour un élément : sa clé et ses entrées. #>
@@ -93,7 +93,7 @@ function New-RBFileOperation {
 
 function Get-RBRegistryPath {
     param([Parameter(Mandatory)]$Context, [Parameter(Mandatory)][string]$Key)
-    if ($Key -notmatch '^HKCU\\(.+)$') { throw (Get-RBText 'restore.registryRefused' $Key) }
+    if ($Key -notmatch '^HKCU\\(.+)$' -or ($Matches[1] -split '[/\\]') -contains '..') { throw (Get-RBText 'restore.registryRefused' $Key) }
     Join-Path $Context.Hkcu $Matches[1]
 }
 

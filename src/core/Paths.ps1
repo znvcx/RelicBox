@@ -1,4 +1,4 @@
-# Chemins portables ({Racine}/sous/dossier) et mesure des dossiers.
+﻿# Chemins portables ({Racine}/sous/dossier) et mesure des dossiers.
 
 if (-not ('RelicBox.Disk' -as [type])) {
     # En C#, car AppData contient souvent plus de 100 000 fichiers.
@@ -93,7 +93,13 @@ function Resolve-RBPortablePath {
     if (-not $Matches.ContainsKey(2)) { return $base }
     $relative = $Matches[2]
     if (($relative -split '[/\\]') -contains '..' -or $relative.Contains(':')) { throw (Get-RBText 'path.invalid' $Path) }
-    Join-Path $base $relative.Replace('/', '\')
+    $resolved = Join-Path $base $relative.Replace('/', '\')
+    $fullBase = [IO.Path]::GetFullPath($base).TrimEnd('\')
+    $fullResolved = [IO.Path]::GetFullPath($resolved)
+    if ($fullResolved -ne $fullBase -and -not $fullResolved.StartsWith("$fullBase\", [StringComparison]::OrdinalIgnoreCase)) {
+        throw (Get-RBText 'path.invalid' $Path)
+    }
+    $resolved
 }
 
 function Measure-RBDirectory {
