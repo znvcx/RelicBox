@@ -72,15 +72,23 @@ function ConvertTo-RBPortablePath {
     <# C:\Users\alice\.gitconfig -> {UserProfile}/.gitconfig. La racine la plus précise l'emporte. #>
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][System.Collections.IDictionary]$Roots)
     $full = [IO.Path]::GetFullPath($Path).TrimEnd('\')
-    $candidates = $Roots.GetEnumerator() | Where-Object Value | Sort-Object { $_.Value.Length } -Descending
-    foreach ($root in $candidates) {
+    $bestKey = $null
+    $bestLength = -1
+    $bestExact = $false
+    foreach ($root in $Roots.GetEnumerator()) {
+        if (-not $root.Value) { continue }
         $base = [IO.Path]::GetFullPath($root.Value).TrimEnd('\')
-        if ($full -eq $base) { return "{$($root.Key)}" }
-        if ($full.StartsWith("$base\", [StringComparison]::OrdinalIgnoreCase)) {
-            return "{$($root.Key)}/" + $full.Substring($base.Length + 1).Replace('\', '/')
+        if ($base.Length -le $bestLength) { continue }
+        $isExact = $full -eq $base
+        if ($isExact -or $full.StartsWith("$base\", [StringComparison]::OrdinalIgnoreCase)) {
+            $bestKey = $root.Key
+            $bestLength = $base.Length
+            $bestExact = $isExact
         }
     }
-    throw (Get-RBText 'path.outsideRoots' $Path)
+    if ($null -eq $bestKey) { throw (Get-RBText 'path.outsideRoots' $Path) }
+    if ($bestExact) { return "{$bestKey}" }
+    "{$bestKey}/" + $full.Substring($bestLength + 1).Replace('\', '/')
 }
 
 function Resolve-RBPortablePath {

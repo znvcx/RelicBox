@@ -1,4 +1,4 @@
-# Sauvegarde : détection, sélection, collecte, archive.
+﻿# Sauvegarde : détection, sélection, collecte, archive.
 
 $script:LooseModule = 'unclassified'
 
@@ -7,12 +7,17 @@ function Get-RBEntryFiles {
     param([Parameter(Mandatory)]$Entry, [Parameter(Mandatory)]$Context, [string[]]$Exclude = @())
     $path = Resolve-RBPortablePath $Entry.path $Context.Roots
     if ($Entry.type -eq 'file') { return [pscustomobject]@{ Portable = $Entry.path; Path = $path } }
-    foreach ($file in [RelicBox.Disk]::List($path, $script:ExcludedDirectories)) {
-        $relative = $file.Substring($path.TrimEnd('\').Length + 1).Replace('\', '/')
+    $prefixLength = $path.TrimEnd('\').Length + 1
+    $excludePatterns = @(foreach ($pattern in $Exclude) {
+            if (-not $pattern) { continue }
+            @{ Root = ($pattern -replace '^\*\*/', ''); Deep = '/' + ($pattern -replace '^\*\*/', '*/') }
+        })
+    :fileLoop foreach ($file in [RelicBox.Disk]::List($path, $script:ExcludedDirectories)) {
+        $relative = $file.Substring($prefixLength).Replace('\', '/')
         $name = [IO.Path]::GetFileName($file)
-        if ($script:ExcludedFiles | Where-Object { $name -like $_ }) { continue }
+        foreach ($pattern in $script:ExcludedFiles) { if ($name -like $pattern) { continue fileLoop } }
         # « **/x » vise un nom à n'importe quelle profondeur.
-        if ($Exclude | Where-Object { "/$relative" -like ('/' + ($_ -replace '^\*\*/', '*/')) -or $relative -like ($_ -replace '^\*\*/', '') }) { continue }
+        foreach ($pattern in $excludePatterns) { if ("/$relative" -like $pattern.Deep -or $relative -like $pattern.Root) { continue fileLoop } }
         [pscustomobject]@{ Portable = "$($Entry.path)/$relative"; Path = $file }
     }
 }
