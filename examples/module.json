@@ -1,0 +1,17 @@
+{
+  "$schema": "../schemas/module.schema.json",
+  "schemaVersion": 1,
+  "id": "dotfiles",
+  "version": "1.0.0",
+  "dataVersion": 1,
+  "minCoreVersion": "0.1.0",
+  "name": { "fr": "Dotfiles", "en": "Dotfiles" },
+  "description": { "fr": "Fichiers de configuration du dossier utilisateur : Git, SSH, npm.", "en": "Configuration files in the user folder: Git, SSH, npm." },
+  "category": "config",
+  "entry": "module.ps1",
+  "defaultSelected": true,
+  "admin": { "detect": "never", "collect": "never", "restore": "never" },
+  "secrets": "sometimes",
+  "operations": ["file.write"],
+  "excludes": ["**/*.lock"]
+}

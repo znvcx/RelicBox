@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/znvcx/RelicBox/main/schemas/module.schema.json",
+  "title": "Déclaration d'un module RelicBox (module.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "version", "dataVersion", "minCoreVersion", "name", "description", "category", "defaultSelected", "admin", "secrets", "operations"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "#/$defs/moduleId" },
+    "version": { "$ref": "#/$defs/semver", "description": "Version du code du module." },
+    "dataVersion": { "type": "integer", "minimum": 1, "description": "Version du format des données sauvegardées. À incrémenter seulement en cas de rupture." },
+    "minCoreVersion": { "$ref": "#/$defs/semver" },
+    "name": { "$ref": "#/$defs/localized" },
+    "description": { "$ref": "#/$defs/localized" },
+    "category": { "enum": ["software", "config", "windows", "system", "network", "browsers", "appdata", "other"] },
+    "entry": { "type": "string", "pattern": "^[A-Za-z0-9_-]+\\.ps1$", "default": "module.ps1" },
+    "defaultSelected": { "type": "boolean" },
+    "admin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["detect", "collect", "restore"],
+      "properties": {
+        "detect": { "$ref": "#/$defs/frequency" },
+        "collect": { "$ref": "#/$defs/frequency" },
+        "restore": { "$ref": "#/$defs/frequency" }
+      }
+    },
+    "secrets": { "$ref": "#/$defs/frequency", "description": "« sometimes » : le drapeau « sensitive » est porté par chaque élément." },
+    "operations": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Types d'opérations que le module peut demander à la restauration. Le cœur refuse toute autre opération.",
+      "items": { "enum": ["file.write", "registry.set", "env.set", "package.install", "module.action", "manual"] }
+    },
+    "requires": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Commandes externes nécessaires. Si l'une manque, le module est signalé indisponible.",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "minWindowsBuild": { "type": "integer", "minimum": 19041 },
+    "excludes": {
+      "type": "array",
+      "description": "Motifs exclus, en plus des exclusions globales.",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "author": { "type": "string" },
+    "homepage": { "type": "string", "pattern": "^https://" }
+  },
+  "$defs": {
+    "moduleId": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64 },
+    "semver": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "frequency": { "enum": ["never", "sometimes", "always"] },
+    "localized": {
+      "type": "object",
+      "required": ["fr"],
+      "propertyNames": { "pattern": "^[a-z]{2}(-[A-Z]{2})?$" },
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    }
+  }
+}

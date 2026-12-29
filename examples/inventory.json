@@ -1,0 +1,37 @@
+{
+  "$schema": "../schemas/inventory.schema.json",
+  "schemaVersion": 1,
+  "inventoryId": "0b7e5c1a-3f0d-4b8e-9a51-6f2d1c7e8a90",
+  "createdAt": "2027-01-04T11:00:00Z",
+  "coreVersion": "0.1.0",
+  "profileId": "7d1f8a52-94c6-4e0b-b1a3-2c5e9f604d17",
+  "machine": { "name": "PC-EXEMPLE", "windowsBuild": "26200.1000", "edition": "Professional", "architecture": "x64" },
+  "modules": [
+    { "id": "dotfiles", "version": "1.0.0", "status": "ok" },
+    { "id": "winget", "version": "1.0.0", "status": "ok" },
+    { "id": "wifi", "version": "1.0.0", "status": "needsAdmin", "messages": ["Les clés Wi-Fi demandent une élévation."] }
+  ],
+  "items": [
+    {
+      "id": "dotfiles:.gitconfig", "module": "dotfiles", "category": "config", "name": ".gitconfig",
+      "state": "detected", "sensitive": false, "defaultSelected": true, "sizeBytes": 6,
+      "path": "{UserProfile}/.gitconfig",
+      "fingerprint": "sha256:5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03"
+    },
+    {
+      "id": "dotfiles:.ssh/id_ed25519", "module": "dotfiles", "category": "config", "name": "Clé SSH id_ed25519",
+      "state": "detected", "sensitive": true, "defaultSelected": false, "sizeBytes": 411,
+      "path": "{UserProfile}/.ssh/id_ed25519"
+    },
+    {
+      "id": "winget:Git.Git", "module": "winget", "category": "software", "name": "Git",
+      "state": "detected", "sensitive": false, "defaultSelected": true, "needsAdmin": true,
+      "details": { "source": "winget", "version": "2.52.0" }
+    },
+    {
+      "id": "_unclassified:RoamingAppData/AppliInconnue", "module": null, "category": "unclassified", "name": "AppliInconnue",
+      "state": "detected", "sensitive": false, "defaultSelected": false, "sizeBytes": 18350080,
+      "path": "{RoamingAppData}/AppliInconnue"
+    }
+  ]
+}

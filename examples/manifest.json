@@ -1,0 +1,41 @@
+{
+  "$schema": "../schemas/manifest.schema.json",
+  "schemaVersion": 1,
+  "runId": "e4a9d3f6-1b27-4c58-8d70-95b1f3c2a6e8",
+  "createdAt": "2027-01-04T11:00:12Z",
+  "coreVersion": "0.1.0",
+  "profileId": "7d1f8a52-94c6-4e0b-b1a3-2c5e9f604d17",
+  "machine": { "name": "PC-EXEMPLE", "windowsBuild": "26200.1000", "edition": "Professional", "architecture": "x64" },
+  "status": "complete",
+  "roots": { "UserProfile": "C:\\Users\\alice", "RoamingAppData": "C:\\Users\\alice\\AppData\\Roaming" },
+  "storage": { "engine": "restic", "filesSnapshot": "53d90204cde3cc5d26336ccfc86eba8457a32c2a6d5b85bf6d3613739e9a2f5c" },
+  "modules": [
+    {
+      "id": "dotfiles", "version": "1.0.0", "dataVersion": 1, "status": "ok",
+      "items": [
+        { "id": "dotfiles:.gitconfig", "name": ".gitconfig", "sensitive": false, "entries": [{ "type": "file", "path": "{UserProfile}/.gitconfig" }] }
+      ]
+    },
+    {
+      "id": "windows-settings", "version": "1.0.0", "dataVersion": 1, "status": "ok",
+      "items": [
+        {
+          "id": "windows-settings:theme", "name": "Thème sombre", "sensitive": false,
+          "entries": [{ "type": "registry", "key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "AppsUseLightTheme", "kind": "DWord", "data": 0 }]
+        }
+      ]
+    },
+    {
+      "id": "environment", "version": "1.0.0", "dataVersion": 1, "status": "ok",
+      "items": [
+        { "id": "environment:EDITOR", "name": "EDITOR", "sensitive": false, "entries": [{ "type": "env", "name": "EDITOR", "value": "code --wait", "expand": false }] }
+      ]
+    },
+    {
+      "id": "winget", "version": "1.0.0", "dataVersion": 1, "status": "ok",
+      "items": [
+        { "id": "winget:Git.Git", "name": "Git", "sensitive": false, "entries": [{ "type": "data", "value": { "id": "Git.Git", "source": "winget", "version": "2.52.0" } }] }
+      ]
+    }
+  ]
+}

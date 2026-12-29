@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/znvcx/RelicBox/main/schemas/manifest.schema.json",
+  "title": "Manifeste d'une sauvegarde RelicBox",
+  "description": "Peut contenir des secrets : n'existe que dans un conteneur chiffré, jamais en clair sur le disque.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "runId", "createdAt", "coreVersion", "profileId", "machine", "status", "roots", "storage", "modules"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "runId": { "$ref": "#/$defs/uuid" },
+    "createdAt": { "$ref": "#/$defs/utc" },
+    "coreVersion": { "$ref": "#/$defs/semver" },
+    "profileId": { "$ref": "#/$defs/uuid" },
+    "machine": { "$ref": "#/$defs/machine" },
+    "status": { "enum": ["complete", "partial"] },
+    "roots": {
+      "type": "object",
+      "description": "Chemin réel de chaque racine sur le compte d'origine. Sert à retrouver les fichiers dans l'instantané restic.",
+      "propertyNames": { "enum": ["UserProfile", "RoamingAppData", "LocalAppData", "Desktop", "Documents", "StartMenu", "Fonts", "ProgramData"] },
+      "additionalProperties": { "type": "string", "pattern": "^([A-Za-z]:\\\\|\\\\\\\\)" }
+    },
+    "storage": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["engine", "filesSnapshot"],
+          "properties": {
+            "engine": { "const": "restic" },
+            "filesSnapshot": { "oneOf": [{ "type": "string", "pattern": "^[0-9a-f]{64}$" }, { "type": "null" }], "description": "null : aucun fichier dans cette sauvegarde." }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["engine", "filesPrefix"],
+          "properties": {
+            "engine": { "const": "archive" },
+            "filesPrefix": { "const": "files/" }
+          }
+        }
+      ]
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "version", "dataVersion", "status", "items"],
+        "properties": {
+          "id": { "$ref": "#/$defs/moduleId" },
+          "version": { "$ref": "#/$defs/semver" },
+          "dataVersion": { "type": "integer", "minimum": 1 },
+          "status": { "enum": ["ok", "partial", "failed", "needsAdmin"] },
+          "messages": { "type": "array", "items": { "type": "string" } },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "name", "sensitive", "entries"],
+              "properties": {
+                "id": { "$ref": "#/$defs/itemId" },
+                "name": { "type": "string", "minLength": 1 },
+                "sensitive": { "type": "boolean" },
+                "entries": { "type": "array", "items": { "$ref": "#/$defs/entry" } }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" },
+    "utc": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+    "semver": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "moduleId": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64 },
+    "itemId": { "type": "string", "pattern": "^([a-z0-9]+(-[a-z0-9]+)*|_unclassified):\\S.*$" },
+    "portablePath": {
+      "type": "string",
+      "pattern": "^\\{(UserProfile|RoamingAppData|LocalAppData|Desktop|Documents|StartMenu|Fonts|ProgramData)\\}(/(?!\\.\\.?(/|$))[^/\\\\:*?\"<>|]+)*$"
+    },
+    "machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "windowsBuild", "edition", "architecture"],
+      "properties": {
+        "name": { "type": "string" },
+        "windowsBuild": { "type": "string", "pattern": "^\\d+\\.\\d+$" },
+        "edition": { "type": "string" },
+        "architecture": { "enum": ["x64", "arm64"] }
+      }
+    },
+    "entry": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "path"],
+          "properties": {
+            "type": { "enum": ["file", "directory"] },
+            "path": { "$ref": "#/$defs/portablePath" },
+            "excludes": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "key", "name", "kind", "data"],
+          "properties": {
+            "type": { "const": "registry" },
+            "key": { "type": "string", "pattern": "^HKCU\\\\.+" },
+            "name": { "type": "string", "description": "Chaîne vide : valeur par défaut de la clé." },
+            "kind": { "enum": ["String", "ExpandString", "MultiString", "DWord", "QWord", "Binary"] },
+            "data": { "type": ["string", "integer", "array"], "items": { "type": "string" }, "description": "Binary : base64. QWord : chaîne décimale." }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "name", "value", "expand"],
+          "properties": {
+            "type": { "const": "env" },
+            "name": { "type": "string", "minLength": 1 },
+            "value": { "type": "string" },
+            "expand": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "value"],
+          "properties": {
+            "type": { "const": "data" },
+            "value": { "description": "Données propres au module, dont le format suit dataVersion." }
+          }
+        }
+      ]
+    }
+  }
+}

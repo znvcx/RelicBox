@@ -1,0 +1,10 @@
+# Données réelles d'un PC : ne jamais les publier
+/output/
+/local/
+*.inventory.json
+*.relicbox.age
+*.log
+rclone.conf
+*.key
+.env
+.claude/settings.local.json
