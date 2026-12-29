@@ -1,4 +1,4 @@
-# Configuration locale (sans secret) et clé de récupération.
+﻿# Configuration locale (sans secret) et clé de récupération.
 
 function Get-RBConfig {
     param([Parameter(Mandatory)][string]$DataPath)
@@ -6,7 +6,7 @@ function Get-RBConfig {
     $config = if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable } else { @{} }
     # include et exclude : identifiants « module:clé », « * » accepté. Ils l'emportent sur la case par défaut.
     $retention = @{ daily = 7; weekly = 4; monthly = 6 }
-    if ($config['retention']) { foreach ($key in @($retention.Keys)) { if ($config.retention[$key] -ge 0) { $retention[$key] = [int]$config.retention[$key] } } }
+    if ($config['retention']) { foreach ($key in @($retention.Keys)) { if ($null -ne $config.retention[$key] -and $config.retention[$key] -ge 0) { $retention[$key] = [int]$config.retention[$key] } } }
     @{
         recipient = $config['recipient']; destination = $config['destination']; retention = $retention
         include = @($config['include'] | Where-Object { $_ }); exclude = @($config['exclude'] | Where-Object { $_ })

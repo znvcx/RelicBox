@@ -166,3 +166,15 @@ Describe 'Comparaison' {
         (Compare-RBInventory (Inv (Item a 1)) (Inv @() 'failed')).Change | Should -Be 'unknown'
     }
 }
+
+Describe 'Configuration' {
+    It 'garde les valeurs de rétention par défaut si une clé est absente ou nulle' {
+        $dir = "$TestDrive\config-retention"
+        $null = New-Item -ItemType Directory -Path $dir -Force
+        @{ retention = @{ daily = 0; weekly = $null } } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dir 'config.json') -Encoding utf8NoBOM
+        $cfg = Get-RBConfig $dir
+        $cfg.retention.daily | Should -Be 0
+        $cfg.retention.weekly | Should -Be 4
+        $cfg.retention.monthly | Should -Be 6
+    }
+}
