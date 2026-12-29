@@ -50,23 +50,23 @@
             <TextBlock x:Name="SetupText" TextWrapping="Wrap" VerticalAlignment="Center"/>
           </DockPanel>
         </Border>
-        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
-          <Button x:Name="AnalyzeButton" Content="{{ui.backup.analyze}}"/>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False" KeyboardNavigation.TabNavigation="Local">
+          <Button x:Name="AnalyzeButton" Content="{{ui.backup.analyze}}" TabIndex="0"/>
           <TextBlock x:Name="SelectionText" VerticalAlignment="Center" Margin="16,0"/>
-          <Button x:Name="BackupButton" DockPanel.Dock="Right" Content="{{ui.backup.now}}" Style="{DynamicResource AccentButtonStyle}"/>
-          <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="{{ui.backup.export}}" Margin="0,0,8,0"/>
+          <Button x:Name="BackupButton" DockPanel.Dock="Right" Content="{{ui.backup.now}}" Style="{DynamicResource AccentButtonStyle}" TabIndex="2"/>
+          <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="{{ui.backup.export}}" Margin="0,0,8,0" TabIndex="1"/>
         </DockPanel>
         <Grid>
           <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
           <ListBox x:Name="Categories" AutomationProperties.Name="{{ui.backup.categories}}" Margin="0,0,12,0" DisplayMemberPath="Label"/>
           <DockPanel Grid.Column="1">
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-              <Button x:Name="SelectNoneButton" DockPanel.Dock="Right" Content="{{ui.none}}" Margin="8,0,0,0"/>
-              <Button x:Name="SelectAllButton" DockPanel.Dock="Right" Content="{{ui.all}}" Margin="8,0,0,0"/>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" KeyboardNavigation.TabNavigation="Local">
+              <Button x:Name="SelectNoneButton" DockPanel.Dock="Right" Content="{{ui.none}}" Margin="8,0,0,0" TabIndex="2"/>
+              <Button x:Name="SelectAllButton" DockPanel.Dock="Right" Content="{{ui.all}}" Margin="8,0,0,0" TabIndex="1"/>
               <TextBlock Text="{{ui.search}}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-              <TextBox x:Name="Search" AutomationProperties.Name="{{ui.search}}"/>
+              <TextBox x:Name="Search" AutomationProperties.Name="{{ui.search}}" TabIndex="0"/>
             </DockPanel>
-            <ListBox x:Name="Items" ItemTemplate="{StaticResource ItemRow}" ItemContainerStyle="{StaticResource Rows}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel"/>
+            <ListBox x:Name="Items" AutomationProperties.Name="{{ui.backup.title}}" ItemTemplate="{StaticResource ItemRow}" ItemContainerStyle="{StaticResource Rows}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel"/>
           </DockPanel>
         </Grid>
       </DockPanel>
@@ -78,35 +78,35 @@
         <Border DockPanel.Dock="Top" Style="{StaticResource Card}">
           <StackPanel>
             <TextBlock Style="{StaticResource Section}" Text="{{ui.restore.step1}}"/>
-            <DockPanel Margin="0,0,0,8">
-              <Button x:Name="SourceDrive" DockPanel.Dock="Right" Content="Google Drive" Margin="8,0,0,0"/>
-              <Button x:Name="SourceArchive" DockPanel.Dock="Right" Content="{{ui.restore.archive}}" Margin="8,0,0,0"/>
-              <Button x:Name="SourceFolder" DockPanel.Dock="Right" Content="{{ui.restore.folder}}" Margin="8,0,0,0"/>
-              <TextBox x:Name="SourcePath" AutomationProperties.Name="{{ui.restore.source}}"/>
+            <DockPanel Margin="0,0,0,8" KeyboardNavigation.TabNavigation="Local">
+              <Button x:Name="SourceDrive" DockPanel.Dock="Right" Content="Google Drive" Margin="8,0,0,0" TabIndex="3"/>
+              <Button x:Name="SourceArchive" DockPanel.Dock="Right" Content="{{ui.restore.archive}}" Margin="8,0,0,0" TabIndex="2"/>
+              <Button x:Name="SourceFolder" DockPanel.Dock="Right" Content="{{ui.restore.folder}}" Margin="8,0,0,0" TabIndex="1"/>
+              <TextBox x:Name="SourcePath" AutomationProperties.Name="{{ui.restore.source}}" TabIndex="0"/>
             </DockPanel>
-            <DockPanel>
-              <Button x:Name="OpenButton" DockPanel.Dock="Right" Content="{{ui.restore.open}}" Margin="8,0,0,0"/>
+            <DockPanel KeyboardNavigation.TabNavigation="Local">
+              <Button x:Name="OpenButton" DockPanel.Dock="Right" Content="{{ui.restore.open}}" Margin="8,0,0,0" TabIndex="1"/>
               <TextBlock Text="{{ui.key.label}}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-              <PasswordBox x:Name="SourceKey" AutomationProperties.Name="{{ui.key.label}}"/>
+              <PasswordBox x:Name="SourceKey" AutomationProperties.Name="{{ui.key.label}}" TabIndex="0"/>
             </DockPanel>
-            <DockPanel x:Name="SnapshotRow" Margin="0,8,0,0" Visibility="Collapsed">
-              <Button x:Name="LoadButton" DockPanel.Dock="Right" Content="{{ui.restore.load}}" Margin="8,0,0,0"/>
+            <DockPanel x:Name="SnapshotRow" Margin="0,8,0,0" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Local">
+              <Button x:Name="LoadButton" DockPanel.Dock="Right" Content="{{ui.restore.load}}" Margin="8,0,0,0" TabIndex="1"/>
               <TextBlock Text="{{ui.restore.date}}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-              <ComboBox x:Name="Snapshots" DisplayMemberPath="Label" AutomationProperties.Name="{{ui.restore.date}}"/>
+              <ComboBox x:Name="Snapshots" DisplayMemberPath="Label" AutomationProperties.Name="{{ui.restore.date}}" TabIndex="0"/>
             </DockPanel>
           </StackPanel>
         </Border>
-        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
-          <Button x:Name="RestoreAllButton" Content="{{ui.all}}"/>
-          <Button x:Name="RestoreNoneButton" Content="{{ui.none}}" Margin="8,0,0,0"/>
-          <Button x:Name="RestoreButton" DockPanel.Dock="Right" Content="{{ui.restore.run}}" Style="{DynamicResource AccentButtonStyle}" IsEnabled="False"/>
-          <Button x:Name="PlanButton" DockPanel.Dock="Right" Content="{{ui.restore.plan}}" Margin="0,0,8,0" IsEnabled="False"/>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False" KeyboardNavigation.TabNavigation="Local">
+          <Button x:Name="RestoreAllButton" Content="{{ui.all}}" TabIndex="0"/>
+          <Button x:Name="RestoreNoneButton" Content="{{ui.none}}" Margin="8,0,0,0" TabIndex="1"/>
+          <Button x:Name="RestoreButton" DockPanel.Dock="Right" Content="{{ui.restore.run}}" Style="{DynamicResource AccentButtonStyle}" IsEnabled="False" TabIndex="3"/>
+          <Button x:Name="PlanButton" DockPanel.Dock="Right" Content="{{ui.restore.plan}}" Margin="0,0,8,0" IsEnabled="False" TabIndex="2"/>
         </DockPanel>
         <Grid>
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
           <DockPanel>
             <TextBlock DockPanel.Dock="Top" Style="{StaticResource Section}" Text="{{ui.restore.step2}}"/>
-            <ListBox x:Name="RestoreItems" ItemTemplate="{StaticResource ItemRow}" ItemContainerStyle="{StaticResource Rows}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel"/>
+            <ListBox x:Name="RestoreItems" AutomationProperties.Name="{{ui.restore.step2}}" ItemTemplate="{StaticResource ItemRow}" ItemContainerStyle="{StaticResource Rows}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel"/>
           </DockPanel>
           <DockPanel Grid.Column="2">
             <TextBlock DockPanel.Dock="Top" Style="{StaticResource Section}" x:Name="ReportTitle" Text="{{ui.restore.step3}}"/>
@@ -128,10 +128,10 @@
           <Border Style="{StaticResource Card}"><StackPanel>
             <TextBlock Style="{StaticResource Section}" Text="{{ui.dest.folder}}"/>
             <TextBlock Style="{StaticResource Hint}" Text="{{ui.dest.folderHint}}"/>
-            <DockPanel>
-              <Button x:Name="FolderUse" DockPanel.Dock="Right" Content="{{ui.dest.use}}" Margin="8,0,0,0"/>
-              <Button x:Name="FolderBrowse" DockPanel.Dock="Right" Content="{{ui.browse}}" Margin="8,0,0,0"/>
-              <TextBox x:Name="FolderPath" AutomationProperties.Name="{{ui.dest.folder}}"/>
+            <DockPanel KeyboardNavigation.TabNavigation="Local">
+              <Button x:Name="FolderUse" DockPanel.Dock="Right" Content="{{ui.dest.use}}" Margin="8,0,0,0" TabIndex="2"/>
+              <Button x:Name="FolderBrowse" DockPanel.Dock="Right" Content="{{ui.browse}}" Margin="8,0,0,0" TabIndex="1"/>
+              <TextBox x:Name="FolderPath" AutomationProperties.Name="{{ui.dest.folder}}" TabIndex="0"/>
             </DockPanel>
           </StackPanel></Border>
           <Border Style="{StaticResource Card}"><StackPanel>

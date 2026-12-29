@@ -3,10 +3,10 @@
         Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Foreground="{DynamicResource TextFillColorPrimaryBrush}">
   <StackPanel Margin="24">
     <TextBlock x:Name="Message" TextWrapping="Wrap" Margin="0,0,0,12"/>
-    <TextBox x:Name="Code" IsReadOnly="True" Visibility="Collapsed" Height="360" FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
-    <PasswordBox x:Name="Secret" Visibility="Collapsed"/>
-    <TextBox x:Name="Text" Visibility="Collapsed"/>
-    <ComboBox x:Name="Choice" Visibility="Collapsed" DisplayMemberPath="Label"/>
+    <TextBox x:Name="Code" IsReadOnly="True" Visibility="Collapsed" Height="360" FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" VerticalContentAlignment="Top" AutomationProperties.LabeledBy="{Binding ElementName=Message}"/>
+    <PasswordBox x:Name="Secret" Visibility="Collapsed" AutomationProperties.LabeledBy="{Binding ElementName=Message}"/>
+    <TextBox x:Name="Text" Visibility="Collapsed" AutomationProperties.LabeledBy="{Binding ElementName=Message}"/>
+    <ComboBox x:Name="Choice" Visibility="Collapsed" DisplayMemberPath="Label" AutomationProperties.LabeledBy="{Binding ElementName=Message}"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
       <Button x:Name="CancelButton" Content="{{ui.cancel}}" IsCancel="True" Margin="0,0,8,0"/>
       <Button x:Name="OkButton" Content="{{ui.continue}}" IsDefault="True" Style="{DynamicResource AccentButtonStyle}"/>

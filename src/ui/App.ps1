@@ -1,4 +1,4 @@
-#requires -Version 7.5
+﻿#requires -Version 7.5
 <#
 .SYNOPSIS
 Interface graphique de RelicBox.
@@ -145,7 +145,7 @@ function Show-Prompt([string]$Text, [switch]$Secret, [switch]$AskText, [string]$
     if ($Secret) { $p.Secret.Visibility = 'Visible'; $null = $p.Secret.Focus() }
     if ($AskText) { $p.Text.Visibility = 'Visible'; $null = $p.Text.Focus() }
     if ($Code) { $p.Code.Visibility = 'Visible'; $p.Code.Text = $Code; $p.Window.Width = 860 }
-    if ($Choices) { $p.Choice.Visibility = 'Visible'; $p.Choice.ItemsSource = $Choices; $p.Choice.SelectedIndex = 0 }
+    if ($Choices) { $p.Choice.Visibility = 'Visible'; $p.Choice.ItemsSource = $Choices; $p.Choice.SelectedIndex = 0; $null = $p.Choice.Focus() }
     $p.OkButton.Add_Click({ $p.Window.DialogResult = $true }.GetNewClosure())
     $ok = [bool]$p.Window.ShowDialog()
     [pscustomobject]@{ Ok = $ok; Value = $(if (-not $ok) { $null } elseif ($Secret) { $p.Secret.Password } elseif ($AskText) { $p.Text.Text } elseif ($Choices) { $p.Choice.SelectedItem.Value }) }
