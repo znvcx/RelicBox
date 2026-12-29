@@ -1,0 +1,30 @@
+[
+  { "key": "theme", "name": { "fr": "Thème et couleurs", "en": "Theme and colours" }, "registry": [
+    { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "values": ["AppsUseLightTheme", "SystemUsesLightTheme", "EnableTransparency", "ColorPrevalence"] },
+    { "key": "Software\\Microsoft\\Windows\\DWM", "values": ["AccentColor", "ColorizationColor", "ColorizationAfterglow", "ColorPrevalence"] },
+    { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "values": ["AccentColorMenu", "StartColorMenu", "AccentPalette"] } ] },
+  { "key": "explorer", "name": { "fr": "Explorateur de fichiers", "en": "File Explorer" }, "registry": [
+    { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "values": ["Hidden", "HideFileExt", "ShowSuperHidden", "LaunchTo", "NavPaneExpandToCurrentFolder", "NavPaneShowAllFolders", "UseCompactMode", "ShowStatusBar", "AutoCheckSelect", "SeparateProcess"] },
+    { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer", "values": ["ShowRecent", "ShowFrequent", "ShowCloudFilesInQuickAccess"] },
+    { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\CabinetState", "values": ["FullPath"] } ] },
+  { "key": "taskbar", "name": { "fr": "Barre des tâches et menu Démarrer", "en": "Taskbar and Start menu" }, "registry": [
+    { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "values": ["TaskbarAl", "TaskbarGlomLevel", "MMTaskbarEnabled", "MMTaskbarMode", "MMTaskbarGlomLevel", "TaskbarSmallIcons", "TaskbarDa", "TaskbarMn", "TaskbarEndTask", "ShowTaskViewButton", "ShowSecondsInSystemClock", "Start_Layout", "Start_TrackDocs", "Start_TrackProgs", "Start_IrisRecommendations"] },
+    { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Search", "values": ["SearchboxTaskbarMode"] } ] },
+  { "key": "mouse", "name": { "fr": "Souris et pointeurs", "en": "Mouse and pointers" }, "registry": [
+    { "key": "Control Panel\\Mouse", "values": ["*"] }, { "key": "Control Panel\\Cursors", "values": ["*"] } ] },
+  { "key": "touchpad", "name": { "fr": "Pavé tactile", "en": "Touchpad" }, "registry": [
+    { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad", "values": ["*"] } ] },
+  { "key": "keyboard", "name": { "fr": "Clavier", "en": "Keyboard" }, "registry": [
+    { "key": "Control Panel\\Keyboard", "values": ["*"] }, { "key": "Keyboard Layout\\Preload", "values": ["*"] },
+    { "key": "Keyboard Layout\\Substitutes", "values": ["*"] }, { "key": "Keyboard Layout\\Toggle", "values": ["*"] } ] },
+  { "key": "region", "name": { "fr": "Région et formats", "en": "Region and formats" }, "registry": [
+    { "key": "Control Panel\\International", "values": ["*"] } ] },
+  { "key": "accessibility", "name": { "fr": "Accessibilité (touches rémanentes, filtres)", "en": "Accessibility (sticky and filter keys)" }, "registry": [
+    { "key": "Control Panel\\Accessibility\\StickyKeys", "values": ["Flags"] }, { "key": "Control Panel\\Accessibility\\ToggleKeys", "values": ["Flags"] },
+    { "key": "Control Panel\\Accessibility\\Keyboard Response", "values": ["*"] } ] },
+  { "key": "desktop", "name": { "fr": "Bureau et fenêtres", "en": "Desktop and windows" }, "registry": [
+    { "key": "Control Panel\\Desktop", "values": ["WallPaper", "WallpaperStyle", "TileWallpaper", "DragFullWindows", "FontSmoothing", "FontSmoothingType", "MenuShowDelay", "ScreenSaveActive", "ScreenSaveTimeOut", "WindowArrangementActive"] },
+    { "key": "Control Panel\\Desktop\\WindowMetrics", "values": ["MinAnimate"] } ] },
+  { "key": "clipboard", "name": { "fr": "Historique du presse-papiers", "en": "Clipboard history" }, "registry": [
+    { "key": "Software\\Microsoft\\Clipboard", "values": ["EnableClipboardHistory"] } ] }
+]

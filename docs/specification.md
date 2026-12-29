@@ -1,6 +1,6 @@
 # Spécification RelicBox, version 1
 
-Statut : **proposition, en attente de validation** (étape 1 du [cahier des charges](cahier-des-charges.md)). Aucun code n'est écrit avant cette validation.
+Statut : **validée le 29 décembre 2026** (étape 1 du [cahier des charges](cahier-des-charges.md)).
 
 Les formats sont définis par trois schémas JSON, qui font foi :
 
@@ -29,6 +29,10 @@ Un module est un dossier contenant `module.json`, un script (`module.ps1`) et se
 | `Restore` | Phase `Plan` : renvoie la liste des opérations. Phase `Apply` : exécute une opération `module.action` | Phase `Apply` seulement |
 | `Verify` | Compare l'état réel à l'état attendu, élément par élément | Non |
 
+`Detect` renvoie des objets créés par `New-RBItem`. Un fichier dont le contenu ressemble à un secret est marqué sensible par le cœur, même si le module ne l'a pas prévu. `New-RBClaim` déclare un dossier connu mais volontairement non proposé (cache, jeu), pour qu'il n'aille pas dans « À classer ».
+
+À l'étape 2, seule `Detect` est écrite. Les trois autres fonctions arrivent à l'étape 3.
+
 `Collect` ne copie rien : il décrit des entrées (`file`, `directory`, `registry`, `env`, `data`) et le cœur les enregistre.
 
 `Restore -Phase Plan` renvoie des opérations d'une liste fermée :
@@ -50,7 +54,7 @@ La simulation affiche ce plan, et la restauration exécute le même plan. Une op
 - Il ne contient jamais la valeur d'un secret, ni l'empreinte d'un élément sensible : l'empreinte d'un secret court permettrait de le deviner.
 - `state: absent` désigne un élément coché auparavant et qui n'existe plus.
 - Un élément qu'aucun module ne connaît a `module: null` et la catégorie `unclassified` (« À classer »). Il est décoché par défaut.
-- La comparaison de deux inventaires donne les éléments ajoutés, supprimés et modifiés.
+- La comparaison de deux inventaires donne les éléments ajoutés, supprimés et modifiés. Si un module n'a pas pu finir, ses éléments manquants sont « non vérifiés », pas « supprimés ».
 - Lors d'une sauvegarde automatique, un nouvel élément n'est jamais ajouté en silence : il est signalé et attend un choix.
 
 ## 4. Sauvegarde
@@ -156,10 +160,10 @@ Essais avec restic 0.20.0, PowerShell 7.7.1 et age, sur des données factices :
 
 Restent à vérifier : Google Drive, Windows 10, déclencheur d'ouverture de session, élévation depuis un compte standard.
 
-## 11. Points à valider
+## 11. Décisions validées
 
 1. **Moteur** : restic plutôt que kopia.
 2. **Clé unique** : une identité age commune au dépôt et aux archives.
 3. **Secrets** : éléments sensibles détectés mais décochés par défaut.
-4. **Dépendances** : ajouter age à la liste prévue (winget, restic, rclone), et Pester 5 pour le développement.
-5. **Licence** du dépôt public : à choisir. Sans licence, personne n'a le droit de réutiliser le code.
+4. **Dépendances** : winget, restic, rclone et age ; Pester 5 pour le développement.
+5. **Licence** : MIT.

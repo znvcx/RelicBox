@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schemas/module.schema.json",
+  "schemaVersion": 1,
+  "id": "fonts",
+  "version": "0.1.0",
+  "dataVersion": 1,
+  "minCoreVersion": "0.1.0",
+  "name": {
+    "fr": "Polices",
+    "en": "Fonts"
+  },
+  "description": {
+    "fr": "Polices installées pour l'utilisateur.",
+    "en": "Fonts installed for the user."
+  },
+  "category": "windows",
+  "entry": "module.ps1",
+  "defaultSelected": true,
+  "admin": {
+    "detect": "never",
+    "collect": "never",
+    "restore": "never"
+  },
+  "secrets": "never",
+  "operations": [
+    "file.write",
+    "registry.set"
+  ]
+}

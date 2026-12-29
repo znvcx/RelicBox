@@ -1,0 +1,28 @@
+{
+  "$schema": "../../schemas/module.schema.json",
+  "schemaVersion": 1,
+  "id": "terminal",
+  "version": "0.1.0",
+  "dataVersion": 1,
+  "minCoreVersion": "0.1.0",
+  "name": {
+    "fr": "Terminal et PowerShell",
+    "en": "Terminal and PowerShell"
+  },
+  "description": {
+    "fr": "Réglages de Windows Terminal et profils PowerShell.",
+    "en": "Windows Terminal settings and PowerShell profiles."
+  },
+  "category": "config",
+  "entry": "module.ps1",
+  "defaultSelected": true,
+  "admin": {
+    "detect": "never",
+    "collect": "never",
+    "restore": "never"
+  },
+  "secrets": "sometimes",
+  "operations": [
+    "file.write"
+  ]
+}

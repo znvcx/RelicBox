@@ -1,0 +1,19 @@
+{
+  "files": [
+    { "path": ".gitconfig" }, { "path": ".gitignore_global" }, { "path": ".gitattributes" },
+    { "path": ".config/git" }, { "path": ".config/starship.toml" }, { "path": ".config/nvim" },
+    { "path": ".editorconfig" }, { "path": ".bashrc" }, { "path": ".bash_profile" }, { "path": ".profile" },
+    { "path": ".zshrc" }, { "path": ".vimrc" }, { "path": ".inputrc" }, { "path": ".wslconfig" }, { "path": ".condarc" },
+    { "path": ".cargo/config.toml" }, { "path": ".gemrc" }, { "path": ".prettierrc" },
+    { "path": ".npmrc", "sensitive": true }, { "path": ".yarnrc.yml", "sensitive": true },
+    { "path": ".git-credentials", "sensitive": true }, { "path": ".netrc", "sensitive": true }, { "path": "_netrc", "sensitive": true },
+    { "path": ".pypirc", "sensitive": true }, { "path": ".aws", "sensitive": true }, { "path": ".azure", "sensitive": true },
+    { "path": ".kube/config", "sensitive": true }, { "path": ".docker/config.json", "sensitive": true },
+    { "path": ".cargo/credentials.toml", "sensitive": true }, { "path": ".gnupg", "sensitive": true },
+    { "path": ".claude/settings.json" }, { "path": ".claude/CLAUDE.md" }, { "path": ".claude/skills" }, { "path": ".claude/agents" },
+    { "path": ".claude/commands" }, { "path": ".claude.json", "sensitive": true },
+    { "path": ".codex/config.toml", "sensitive": true }, { "path": ".gemini/settings.json", "sensitive": true },
+    { "path": ".glzr" }, { "path": ".config/yasb" }
+  ],
+  "ignored": [".android", ".cache", ".dotnet", ".nuget", ".ollama", ".local", ".rustup", ".gradle", ".m2", ".npm", ".claude.json.backup", ".emulator_console_auth_token"]
+}

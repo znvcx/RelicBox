@@ -1,0 +1,32 @@
+{
+  "$schema": "../../schemas/module.schema.json",
+  "schemaVersion": 1,
+  "id": "printers",
+  "version": "0.1.0",
+  "dataVersion": 1,
+  "minCoreVersion": "0.1.0",
+  "name": {
+    "fr": "Imprimantes",
+    "en": "Printers"
+  },
+  "description": {
+    "fr": "Imprimantes installées et nom de leur pilote.",
+    "en": "Installed printers and driver names."
+  },
+  "category": "system",
+  "entry": "module.ps1",
+  "defaultSelected": true,
+  "admin": {
+    "detect": "never",
+    "collect": "never",
+    "restore": "always"
+  },
+  "secrets": "never",
+  "operations": [
+    "module.action",
+    "manual"
+  ],
+  "requires": [
+    "Get-Printer"
+  ]
+}

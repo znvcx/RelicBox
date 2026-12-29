@@ -1,0 +1,28 @@
+{
+  "$schema": "../../schemas/module.schema.json",
+  "schemaVersion": 1,
+  "id": "environment",
+  "version": "0.1.0",
+  "dataVersion": 1,
+  "minCoreVersion": "0.1.0",
+  "name": {
+    "fr": "Variables d'environnement",
+    "en": "Environment variables"
+  },
+  "description": {
+    "fr": "Variables d'environnement de l'utilisateur.",
+    "en": "User environment variables."
+  },
+  "category": "system",
+  "entry": "module.ps1",
+  "defaultSelected": true,
+  "admin": {
+    "detect": "never",
+    "collect": "never",
+    "restore": "never"
+  },
+  "secrets": "sometimes",
+  "operations": [
+    "env.set"
+  ]
+}

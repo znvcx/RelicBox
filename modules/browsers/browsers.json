@@ -1,0 +1,15 @@
+{
+  "chromium": [
+    { "id": "chrome", "name": "Google Chrome", "root": "LocalAppData", "path": "Google/Chrome/User Data" },
+    { "id": "edge", "name": "Microsoft Edge", "root": "LocalAppData", "path": "Microsoft/Edge/User Data" },
+    { "id": "brave", "name": "Brave", "root": "LocalAppData", "path": "BraveSoftware/Brave-Browser/User Data" },
+    { "id": "vivaldi", "name": "Vivaldi", "root": "LocalAppData", "path": "Vivaldi/User Data" },
+    { "id": "chromium", "name": "Chromium", "root": "LocalAppData", "path": "Chromium/User Data" }
+  ],
+  "firefox": [
+    { "id": "firefox", "name": "Firefox", "root": "RoamingAppData", "path": "Mozilla/Firefox" }
+  ],
+  "ignored": [
+    { "root": "LocalAppData", "path": "Mozilla" }
+  ]
+}

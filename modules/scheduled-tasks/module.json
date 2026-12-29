@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schemas/module.schema.json",
+  "schemaVersion": 1,
+  "id": "scheduled-tasks",
+  "version": "0.1.0",
+  "dataVersion": 1,
+  "minCoreVersion": "0.1.0",
+  "name": {
+    "fr": "Tâches planifiées",
+    "en": "Scheduled tasks"
+  },
+  "description": {
+    "fr": "Tâches planifiées hors Windows.",
+    "en": "Scheduled tasks other than Windows ones."
+  },
+  "category": "system",
+  "entry": "module.ps1",
+  "defaultSelected": true,
+  "admin": {
+    "detect": "never",
+    "collect": "never",
+    "restore": "sometimes"
+  },
+  "secrets": "sometimes",
+  "operations": [
+    "module.action"
+  ],
+  "requires": [
+    "Get-ScheduledTask"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schemas/module.schema.json",
+  "schemaVersion": 1,
+  "id": "msstore",
+  "version": "0.1.0",
+  "dataVersion": 1,
+  "minCoreVersion": "0.1.0",
+  "name": {
+    "fr": "Microsoft Store",
+    "en": "Microsoft Store"
+  },
+  "description": {
+    "fr": "Applications installées depuis le Microsoft Store.",
+    "en": "Apps installed from the Microsoft Store."
+  },
+  "category": "software",
+  "entry": "module.ps1",
+  "defaultSelected": true,
+  "admin": {
+    "detect": "never",
+    "collect": "never",
+    "restore": "never"
+  },
+  "secrets": "never",
+  "operations": [
+    "package.install",
+    "manual"
+  ]
+}

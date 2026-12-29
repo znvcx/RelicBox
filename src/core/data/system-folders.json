@@ -1,0 +1,9 @@
+{
+  "RoamingAppData": ["Microsoft"],
+  "LocalAppData": [
+    "Application Data", "Comms", "ConnectedDevicesPlatform", "CrashDumps", "D3DSCache", "DBG", "History", "Microsoft",
+    "Package Cache", "Packages", "PeerDistRepub", "PlaceholderTileLogoFolder", "Programs", "Publishers", "RelicBox", "Temp",
+    "Temporary Internet Files", "ToastNotificationManagerCompat", "VirtualStore", "WindowsOobeAppHost", "cache"
+  ],
+  "UserProfile": [".cache"]
+}

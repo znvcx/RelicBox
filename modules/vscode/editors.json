@@ -1,0 +1,9 @@
+[
+  { "id": "code", "name": "VS Code", "data": "Code", "home": ".vscode" },
+  { "id": "code-insiders", "name": "VS Code Insiders", "data": "Code - Insiders", "home": ".vscode-insiders" },
+  { "id": "vscodium", "name": "VSCodium", "data": "VSCodium", "home": ".vscode-oss" },
+  { "id": "cursor", "name": "Cursor", "data": "Cursor", "home": ".cursor" },
+  { "id": "windsurf", "name": "Windsurf", "data": "Windsurf", "home": ".windsurf" },
+  { "id": "antigravity", "name": "Antigravity", "data": "Antigravity", "home": ".antigravity" },
+  { "id": "antigravity-ide", "name": "Antigravity IDE", "data": "Antigravity IDE", "home": ".antigravity-ide" }
+]

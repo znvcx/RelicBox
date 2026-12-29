@@ -2,16 +2,36 @@
 
 Outil de sauvegarde et de restauration de la configuration d'un PC Windows 11 : logiciels, réglages et fichiers de configuration. On coche ce qu'on veut garder, l'outil le sauvegarde chiffré, puis le remet en place sur un nouveau PC ou un nouveau compte Windows.
 
-> **État : spécification en cours de validation.** Il n'y a encore rien à installer.
+> **État : en développement.** L'outil sait inventorier un PC. Il ne sauvegarde et ne restaure encore rien.
 
 - [Cahier des charges](docs/cahier-des-charges.md)
 - [Spécification](docs/specification.md)
 - [Schémas JSON](schemas) et [exemples](examples)
 
+## Utilisation
+
+Il faut Windows 11 et PowerShell 7.5 ou plus récent (`winget install Microsoft.PowerShell`). Aucun droit administrateur n'est nécessaire.
+
+```powershell
+./relicbox.ps1 analyser            # inventorie le compte et enregistre un fichier JSON
+./relicbox.ps1 analyser -Detail    # affiche aussi chaque élément
+./relicbox.ps1 comparer            # montre ce qui a changé entre les deux derniers inventaires
+./relicbox.ps1 modules             # liste les modules
+```
+
+L'analyse ne modifie aucun réglage. Les inventaires sont enregistrés dans `%LOCALAPPDATA%\RelicBox\inventories`. Ils ne contiennent aucun mot de passe, mais décrivent votre PC : ne les publiez pas.
+
+## Tests
+
+```powershell
+Install-PSResource Pester -Version '[5.5,6.0)'
+Invoke-Pester tests/unit
+```
+
 ## Avancement
 
-- [ ] 1. Spécification (rédigée, à valider)
-- [ ] 2. Découverte en ligne de commande
+- [x] 1. Spécification
+- [x] 2. Découverte en ligne de commande
 - [ ] 3. Modules de base et archive chiffrée
 - [ ] 4. Moteur restic, destination locale puis Google Drive
 - [ ] 5. Planification
@@ -22,3 +42,7 @@ Outil de sauvegarde et de restauration de la configuration d'un PC Windows 11 : 
 ## Clé de récupération
 
 RelicBox générera une clé de récupération que vous devrez enregistrer vous-même dans un gestionnaire de mots de passe. Sans elle, une sauvegarde ne peut pas être ouverte depuis un nouveau compte.
+
+## Licence
+
+[MIT](LICENSE)

@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schemas/module.schema.json",
+  "schemaVersion": 1,
+  "id": "windows-settings",
+  "version": "0.1.0",
+  "dataVersion": 1,
+  "minCoreVersion": "0.1.0",
+  "name": {
+    "fr": "Paramètres Windows",
+    "en": "Windows settings"
+  },
+  "description": {
+    "fr": "Thème, Explorateur, barre des tâches, souris, clavier, région, associations de fichiers.",
+    "en": "Theme, Explorer, taskbar, mouse, keyboard, region, file associations."
+  },
+  "category": "windows",
+  "entry": "module.ps1",
+  "defaultSelected": true,
+  "admin": {
+    "detect": "never",
+    "collect": "never",
+    "restore": "never"
+  },
+  "secrets": "never",
+  "operations": [
+    "registry.set",
+    "manual"
+  ]
+}

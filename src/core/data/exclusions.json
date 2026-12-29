@@ -1,0 +1,8 @@
+{
+  "directories": [
+    "node_modules", ".git", "Cache", "Caches", "Cache_Data", "CachedData", "CachedExtensionVSIXs", "CachedProfilesData",
+    "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "GraphiteDawnCache",
+    "ShaderCache", "CacheStorage", "ScriptCache", "blob_storage", "Crashpad", "CrashDumps", "Crash Reports",
+    "logs", "log", "Temp", "tmp", "__pycache__"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schemas/module.schema.json",
+  "schemaVersion": 1,
+  "id": "shortcuts",
+  "version": "0.1.0",
+  "dataVersion": 1,
+  "minCoreVersion": "0.1.0",
+  "name": {
+    "fr": "Raccourcis et épinglés",
+    "en": "Shortcuts and pins"
+  },
+  "description": {
+    "fr": "Raccourcis du Bureau et du menu Démarrer, éléments épinglés.",
+    "en": "Desktop and Start menu shortcuts, pinned items."
+  },
+  "category": "windows",
+  "entry": "module.ps1",
+  "defaultSelected": true,
+  "admin": {
+    "detect": "never",
+    "collect": "never",
+    "restore": "never"
+  },
+  "secrets": "never",
+  "operations": [
+    "file.write",
+    "manual"
+  ]
+}

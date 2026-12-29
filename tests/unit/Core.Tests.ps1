@@ -1,0 +1,163 @@
+#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
+
+BeforeAll {
+    $repo = Split-Path (Split-Path $PSScriptRoot)
+    Import-Module (Join-Path $repo 'src/core/RelicBox.psd1') -Force -Global
+
+    function New-TestModule([string]$Name, [string]$Script, [hashtable]$Override = @{}) {
+        $folder = New-Item -ItemType Directory (Join-Path $TestDrive "modules/$Name") -Force
+        $manifest = Get-Content (Join-Path $repo 'examples/module.json') -Raw | ConvertFrom-Json -AsHashtable
+        $manifest.id = $Name; $manifest.minCoreVersion = '0.1.0'
+        foreach ($k in $Override.Keys) { $manifest[$k] = $Override[$k] }
+        $manifest | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $folder 'module.json')
+        Set-Content (Join-Path $folder 'module.ps1') $Script
+        Get-RBModule -Path (Join-Path $TestDrive 'modules') | Where-Object Id -EQ $Name
+    }
+}
+
+Describe 'Schémas' {
+    It 'accepte l''exemple <_>' -ForEach 'module', 'inventory', 'manifest' {
+        Get-Content "$repo/examples/$_.json" -Raw | Test-Json -SchemaFile "$repo/schemas/$_.schema.json" | Should -BeTrue
+    }
+    It 'refuse <Label>' -ForEach @(
+        @{ Label = 'une opération inconnue'; Schema = 'module'; Change = { $args[0].operations = @('shell.run') } }
+        @{ Label = 'un script hors du dossier'; Schema = 'module'; Change = { $args[0].entry = '..\x.ps1' } }
+        @{ Label = 'un champ inconnu'; Schema = 'module'; Change = { $args[0].foo = 1 } }
+        @{ Label = 'un chemin qui remonte'; Schema = 'inventory'; Change = { $args[0].items[0].path = '{UserProfile}/../autre' } }
+        @{ Label = 'un chemin absolu'; Schema = 'inventory'; Change = { $args[0].items[0].path = 'C:/Users/a' } }
+        @{ Label = 'l''empreinte d''un secret'; Schema = 'inventory'; Change = { $args[0].items[1].fingerprint = 'sha256:' + 'a' * 64 } }
+        @{ Label = 'une clé HKLM'; Schema = 'manifest'; Change = { $args[0].modules[1].items[0].entries[0].key = 'HKLM\Software\x' } }
+    ) {
+        $data = Get-Content "$repo/examples/$Schema.json" -Raw | ConvertFrom-Json -AsHashtable -DateKind String
+        & $Change $data
+        Test-Json -Json ($data | ConvertTo-Json -Depth 30) -SchemaFile "$repo/schemas/$Schema.schema.json" -ErrorAction Ignore | Should -BeFalse
+    }
+}
+
+Describe 'Chemins portables' {
+    BeforeAll { $roots = [ordered]@{ UserProfile = 'C:\Users\a'; RoamingAppData = 'C:\Users\a\AppData\Roaming'; Desktop = 'D:\OneDrive\Bureau' } }
+    It 'choisit la racine la plus précise' {
+        ConvertTo-RBPortablePath 'C:\Users\a\AppData\Roaming\X\y.ini' $roots | Should -Be '{RoamingAppData}/X/y.ini'
+    }
+    It 'ne confond pas deux comptes au nom proche' {
+        { ConvertTo-RBPortablePath 'C:\Users\ab\x' $roots } | Should -Throw
+    }
+    It 'fait l''aller-retour vers un autre compte' {
+        $portable = ConvertTo-RBPortablePath 'D:\OneDrive\Bureau\a.lnk' $roots
+        Resolve-RBPortablePath $portable @{ Desktop = 'C:\Users\b\Desktop' } | Should -Be 'C:\Users\b\Desktop\a.lnk'
+    }
+    It 'refuse <_>' -ForEach '{UserProfile}/../b', '{UserProfile}/x\..\..\b', '{Inconnu}/x', 'C:\x', '{UserProfile}/C:/x' {
+        { Resolve-RBPortablePath $_ $roots } | Should -Throw
+    }
+}
+
+Describe 'Mesure des dossiers' {
+    It 'ignore les caches et les jonctions' {
+        $d = New-Item -ItemType Directory "$TestDrive/m/sub" -Force
+        $null = New-Item -ItemType Directory "$TestDrive/m/node_modules", "$TestDrive/ailleurs"
+        [IO.File]::WriteAllText("$TestDrive/m/sub/a", 'x' * 10)
+        [IO.File]::WriteAllText("$TestDrive/m/node_modules/b", 'x' * 1000)
+        [IO.File]::WriteAllText("$TestDrive/ailleurs/c", 'x' * 1000)
+        $null = New-Item -ItemType Junction "$TestDrive/m/lien" -Target "$TestDrive/ailleurs"
+        $stats = Measure-RBDirectory (Join-Path $TestDrive 'm')
+        $stats.Bytes | Should -Be 10
+        $stats.Files | Should -Be 1
+    }
+}
+
+Describe 'Secrets' {
+    It 'reconnaît le nom <_>' -ForEach 'GITHUB_TOKEN', 'OPENAI_API_KEY', 'DB_PASSWORD', 'AWS_SECRET_ACCESS_KEY', 'MY_KEY' { Test-RBSecretName $_ | Should -BeTrue }
+    It 'laisse passer le nom <_>' -ForEach 'Path', 'EDITOR', 'JAVA_HOME', 'KEYBOARD', 'PATHEXT' { Test-RBSecretName $_ | Should -BeFalse }
+    It 'masque un secret dans un message' {
+        Protect-RBText 'échec sur https://bob:motdepasse@exemple.org/x' | Should -Not -Match 'motdepasse'
+        Protect-RBText 'token=abcdef123456' | Should -Not -Match 'abcdef'
+    }
+    It 'marque sensible un fichier qui contient un secret, sans empreinte et décoché' {
+        $file = "$TestDrive/conf.ini"; Set-Content $file 'password = hunter2hunter2'
+        $item = New-RBItem -Key a -Name a -Path $file
+        $item.Sensitive | Should -BeTrue
+        $item.Fingerprint | Should -BeNullOrEmpty
+        $item.DefaultSelected | Should -BeFalse
+    }
+}
+
+Describe 'Modules' {
+    It 'charge les modules fournis, tous valides' {
+        $all = Get-RBModule
+        $all.Count | Should -BeGreaterThan 10
+        $all | Where-Object { -not $_.IsValid } | Should -BeNullOrEmpty
+    }
+    It 'signale un module invalide sans bloquer les autres' {
+        (New-TestModule 'mauvais' 'function Detect {}' @{ operations = @('shell.run') }).IsValid | Should -BeFalse
+        (New-TestModule 'bon' 'function Detect {}').IsValid | Should -BeTrue
+    }
+    It 'garde ce qu''un module a trouvé avant son échec, et expurge l''erreur' {
+        $m = New-TestModule 'casse' 'function Detect { param($Context) New-RBItem -Key a -Name a; throw "token=abcdef123456" }'
+        $run = Invoke-RBDetect $m (New-RBContext)
+        $run.Status | Should -Be 'failed'
+        $run.Items.Count | Should -Be 1
+        "$($run.Messages)" | Should -Not -Match 'abcdef'
+    }
+    It 'passe en partiel sur un avertissement' {
+        $m = New-TestModule 'avert' 'function Detect { param($Context) Write-Warning "attention" }'
+        (Invoke-RBDetect $m (New-RBContext)).Status | Should -Be 'partial'
+    }
+    It 'ne lance pas un module qui exige des droits absents' {
+        $m = New-TestModule 'adm' 'function Detect { throw "ne doit pas tourner" }' @{ admin = @{ detect = 'always'; collect = 'always'; restore = 'always' } }
+        $context = New-RBContext; $context.IsAdmin = $false
+        (Invoke-RBDetect $m $context).Status | Should -Be 'needsAdmin'
+    }
+    It 'signale une commande manquante' {
+        $m = New-TestModule 'cmd' 'function Detect {}' @{ requires = @('commande-inexistante') }
+        (Invoke-RBDetect $m (New-RBContext)).Status | Should -Be 'unavailable'
+    }
+    It 'isole les fonctions des modules' {
+        $m = New-TestModule 'iso' 'function Detect { param($Context) }; function Fuite {}'
+        $null = Invoke-RBDetect $m (New-RBContext)
+        Get-Command Fuite, Detect -ErrorAction Ignore | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Inventaire' {
+    BeforeAll {
+        $roots = [ordered]@{ UserProfile = "$TestDrive\u"; RoamingAppData = "$TestDrive\u\AppData\Roaming"; LocalAppData = "$TestDrive\u\AppData\Local" }
+        foreach ($f in 'AppData\Roaming\Connu\a', 'AppData\Roaming\Inconnu\a', 'AppData\Local\Temp\a', '.outil\a') {
+            $null = New-Item -ItemType File "$TestDrive\u\$f" -Value 'x' -Force
+        }
+        $null = New-Item -ItemType Directory "$TestDrive\u\AppData\Roaming\Vide"
+        $context = New-RBContext -Roots $roots
+        $m = New-TestModule 'inv' 'function Detect { param($Context) New-RBItem -Key c -Name c -Path (Join-Path $Context.Roots.RoamingAppData "Connu\a") }'
+        $inventory = New-RBInventory -Module $m -ProfileId ([guid]::NewGuid().ToString()) -Context $context
+    }
+    It 'classe à part ce que personne ne connaît' {
+        $unknown = @($inventory.items | Where-Object { $_.category -eq 'unclassified' })
+        $unknown.id | Sort-Object | Should -Be '_unclassified:RoamingAppData/Inconnu', '_unclassified:UserProfile/.outil'
+        $unknown.defaultSelected | Should -Not -Contain $true
+    }
+    It 's''enregistre et se relit' {
+        Export-RBInventory $inventory "$TestDrive\sortie\i.json"
+        (Import-RBInventory "$TestDrive\sortie\i.json").items.Count | Should -Be $inventory.items.Count
+    }
+    It 'n''écrit rien si l''inventaire est invalide' {
+        { Export-RBInventory @{ schemaVersion = 1 } "$TestDrive\sortie\non.json" } | Should -Throw
+        "$TestDrive\sortie\non.json" | Should -Not -Exist
+    }
+    It 'refuse un inventaire plus récent' {
+        Set-Content "$TestDrive\futur.json" '{"schemaVersion":2}'
+        { Import-RBInventory "$TestDrive\futur.json" } | Should -Throw '*plus récente*'
+    }
+}
+
+Describe 'Comparaison' {
+    BeforeAll {
+        function Inv($Items, $Status = 'ok') { @{ modules = @(@{ id = 'm'; status = $Status }); items = @($Items) } }
+        function Item($Key, $Print) { @{ id = "m:$Key"; module = 'm'; name = $Key; state = 'detected'; fingerprint = $Print } }
+    }
+    It 'trouve ajouts, suppressions et modifications' {
+        $r = Compare-RBInventory (Inv (Item a 1), (Item b 1), (Item c 1)) (Inv (Item b 2), (Item c 1), (Item d 1))
+        ($r | ForEach-Object { "$($_.Change):$($_.Name)" }) | Should -Be 'modified:b', 'added:d', 'removed:a'
+    }
+    It 'ne conclut pas à une suppression si le module a échoué' {
+        (Compare-RBInventory (Inv (Item a 1)) (Inv @() 'failed')).Change | Should -Be 'unknown'
+    }
+}

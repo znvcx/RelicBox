@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schemas/module.schema.json",
+  "schemaVersion": 1,
+  "id": "vscode",
+  "version": "0.1.0",
+  "dataVersion": 1,
+  "minCoreVersion": "0.1.0",
+  "name": {
+    "fr": "VS Code et dérivés",
+    "en": "VS Code and forks"
+  },
+  "description": {
+    "fr": "Paramètres, raccourcis clavier, extraits et extensions.",
+    "en": "Settings, key bindings, snippets and extensions."
+  },
+  "category": "config",
+  "entry": "module.ps1",
+  "defaultSelected": true,
+  "admin": {
+    "detect": "never",
+    "collect": "never",
+    "restore": "never"
+  },
+  "secrets": "never",
+  "operations": [
+    "file.write",
+    "module.action"
+  ]
+}

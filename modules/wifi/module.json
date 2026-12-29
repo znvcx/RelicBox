@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schemas/module.schema.json",
+  "schemaVersion": 1,
+  "id": "wifi",
+  "version": "0.1.0",
+  "dataVersion": 1,
+  "minCoreVersion": "0.1.0",
+  "name": {
+    "fr": "Wi-Fi",
+    "en": "Wi-Fi"
+  },
+  "description": {
+    "fr": "Réseaux Wi-Fi enregistrés et leurs clés.",
+    "en": "Saved Wi-Fi networks and their keys."
+  },
+  "category": "network",
+  "entry": "module.ps1",
+  "defaultSelected": false,
+  "admin": {
+    "detect": "never",
+    "collect": "always",
+    "restore": "always"
+  },
+  "secrets": "always",
+  "operations": [
+    "module.action"
+  ],
+  "requires": [
+    "netsh"
+  ]
+}

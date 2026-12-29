@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schemas/module.schema.json",
+  "schemaVersion": 1,
+  "id": "startup",
+  "version": "0.1.0",
+  "dataVersion": 1,
+  "minCoreVersion": "0.1.0",
+  "name": {
+    "fr": "Démarrage",
+    "en": "Startup"
+  },
+  "description": {
+    "fr": "Programmes lancés à l'ouverture de session.",
+    "en": "Programs launched at sign-in."
+  },
+  "category": "system",
+  "entry": "module.ps1",
+  "defaultSelected": true,
+  "admin": {
+    "detect": "never",
+    "collect": "never",
+    "restore": "never"
+  },
+  "secrets": "sometimes",
+  "operations": [
+    "registry.set",
+    "file.write",
+    "manual"
+  ]
+}

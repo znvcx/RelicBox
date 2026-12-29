@@ -1,0 +1,28 @@
+{
+  "$schema": "../../schemas/module.schema.json",
+  "schemaVersion": 1,
+  "id": "appdata",
+  "version": "0.1.0",
+  "dataVersion": 1,
+  "minCoreVersion": "0.1.0",
+  "name": {
+    "fr": "Données d'applications",
+    "en": "Application data"
+  },
+  "description": {
+    "fr": "Dossiers de configuration d'applications connues dans AppData.",
+    "en": "Configuration folders of known applications in AppData."
+  },
+  "category": "appdata",
+  "entry": "module.ps1",
+  "defaultSelected": true,
+  "admin": {
+    "detect": "never",
+    "collect": "never",
+    "restore": "never"
+  },
+  "secrets": "sometimes",
+  "operations": [
+    "file.write"
+  ]
+}
