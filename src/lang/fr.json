@@ -113,6 +113,7 @@
   "module.exists": "Un module « {0} » existe déjà.",
   "module.changed": "Le module a changé depuis son affichage. Installation refusée.",
   "module.badHash": "L'empreinte du module téléchargé ne correspond pas au catalogue. Installation refusée.",
+  "module.badUrl": "Adresse de téléchargement refusée (HTTPS requis) : {0}",
   "triage.component": "Composant installé par un autre logiciel",
   "triage.steam": "Jeu à retrouver dans votre bibliothèque Steam",
   "triage.windows": "Déjà présent dans Windows 11",

@@ -198,6 +198,20 @@ Describe 'Catalogue de modules' {
         $after = @(Get-ChildItem ([IO.Path]::GetTempPath()) -Filter 'relicbox-*' -Directory).FullName
         @($after | Where-Object { $_ -notin $before }) | Should -BeNullOrEmpty
     }
+
+    It 'refuse les URL non HTTPS avant tout téléchargement' {
+        Mock -ModuleName RelicBox Invoke-WebRequest { throw 'ne doit pas être appelé' }
+        { Get-RBCatalog -Url 'http://example.invalid/catalog.json' } | Should -Throw '*HTTPS*'
+        { Save-RBCatalogModule @{ url = 'http://example.invalid/m.zip'; sha256 = ('0' * 64) } } | Should -Throw '*HTTPS*'
+        { Save-RBCatalogModule @{ url = 'file:///C:/m.zip'; sha256 = ('0' * 64) } } | Should -Throw '*HTTPS*'
+        Should -Invoke -ModuleName RelicBox Invoke-WebRequest -Times 0
+    }
+
+    It 'refuse une empreinte SHA-256 invalide avant de télécharger le module' {
+        Mock -ModuleName RelicBox Invoke-WebRequest { throw 'ne doit pas être appelé' }
+        { Save-RBCatalogModule @{ url = 'https://example.invalid/m.zip'; sha256 = 'invalide' } } | Should -Throw '*empreinte*'
+        Should -Invoke -ModuleName RelicBox Invoke-WebRequest -Times 0
+    }
 }
 
 Describe 'Tri automatique' {

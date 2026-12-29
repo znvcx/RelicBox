@@ -58,9 +58,18 @@ function Uninstall-RBModule {
     Write-RBLog 'module.removed' @{ id = $Id }
 }
 
+function Assert-RBHttpsUrl {
+    param([string]$Url)
+    $uri = $null
+    if (-not ([uri]::TryCreate($Url, [UriKind]::Absolute, [ref]$uri) -and $uri.Scheme -eq 'https' -and $uri.Host)) {
+        throw (Get-RBText 'module.badUrl' $Url)
+    }
+}
+
 function Get-RBCatalog {
     <# Liste des modules proposés en ligne. #>
     param([string]$Url = $script:CatalogUrl)
+    Assert-RBHttpsUrl $Url
     $json = (Invoke-WebRequest -Uri $Url -TimeoutSec 20).Content
     if ($json -is [byte[]]) { $json = [Text.Encoding]::UTF8.GetString($json) }
     $null = Test-Json -Json $json -SchemaFile (Join-Path $script:RepoRoot 'schemas/catalog.schema.json') -ErrorAction Stop
@@ -70,6 +79,8 @@ function Get-RBCatalog {
 function Save-RBCatalogModule {
     <# Télécharge un module et contrôle son empreinte. Renvoie son dossier temporaire, à montrer puis à passer à Install-RBModule. #>
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
+    Assert-RBHttpsUrl ([string]$Entry['url'])
+    if ([string]$Entry['sha256'] -notmatch '^[0-9A-Fa-f]{64}$') { throw (Get-RBText 'module.badHash') }
     $folder = Join-Path ([IO.Path]::GetTempPath()) "relicbox-$([guid]::NewGuid())"
     $null = New-Item -ItemType Directory -Path $folder
     try {
