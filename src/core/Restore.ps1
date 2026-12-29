@@ -1,6 +1,4 @@
-# Restauration : simulation, copie d'annulation, exécution, vérification.
-
-$script:UndoModule = 'relicbox-undo'
+﻿# Restauration : simulation, copie d'annulation, exécution, vérification.
 
 function New-RBRestoreContext {
     <# Contexte du compte courant, complété par ce que contient l'archive. #>
@@ -90,8 +88,8 @@ function New-RBRestorePoint {
 function Install-RBPackage {
     param([Parameter(Mandatory)][string]$Id)
     if ($Id -notmatch '^[\w][\w.+-]*$') { throw (Get-RBText 'restore.packageRefused' $Id) }
-    $null = winget install --id $Id --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
-    if ($LASTEXITCODE -ne 0) { throw (Get-RBText 'restore.wingetFailed' $Id ('0x{0:X8}' -f $LASTEXITCODE)) }
+    $result = Invoke-RBTool 'winget' @('install', '--id', $Id, '--exact', '--source', 'winget', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')
+    if ($result.ExitCode -ne 0) { throw (Get-RBText 'restore.wingetFailed' $Id ('0x{0:X8}' -f $result.ExitCode)) }
 }
 
 function Set-RBRegistryValue {

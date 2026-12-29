@@ -1,8 +1,5 @@
 ﻿# Tri automatique : que garder et que laisser de côté. Lecture seule, rien ne quitte le PC.
 
-# Au-delà, un dossier inconnu contient surtout des caches ou des données retéléchargeables.
-$script:LooseLimit = 100MB
-
 function ConvertTo-RBMatchName {
     <# « HWiNFO® 64 (x64) 8.48 » -> « hwinfo64 » : pour rapprocher un logiciel, son dossier et son raccourci. #>
     param([AllowEmptyString()][string]$Name)
@@ -51,7 +48,7 @@ function Get-RBTriage {
     .OUTPUTS
     Table : identifiant -> Group, Keep, Reason.
     #>
-    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Items, [Parameter(Mandatory)]$Context, [int]$UnusedDays = 180, [int]$RecentDays = 90)
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Items, [Parameter(Mandatory)]$Context, [int]$UnusedDays = 180, [int]$RecentDays = 90, [long]$LooseLimit = $script:LooseLimit)
     $rules = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'data/triage.json') -Raw | ConvertFrom-Json -AsHashtable
     $matchesAny = { param($Text, $Patterns) foreach ($p in $Patterns) { if ($Text -like $p) { return $true } }; $false }
     $lastUse = Get-RBLastUse $Context
@@ -92,7 +89,7 @@ function Get-RBTriage {
             $known = $folder.Length -ge 4 -and (@($names | Where-Object { $folder.Contains($_) -or $_.StartsWith($folder) }) -or @($publishers | Where-Object { $folder.Length -ge 6 -and $_.StartsWith($folder) }))
             # Un dossier modifié récemment sert encore, même si son logiciel n'est pas reconnu : outil portable, projet personnel.
             $recent = $i['details'] -and $i.details['modified'] -and ([datetime]::Now - [datetime]::ParseExact($i.details.modified, 'yyyy-MM-dd', [cultureinfo]::InvariantCulture)).TotalDays -le $RecentDays
-            if (($i['sizeBytes'] ?? 0) -gt $script:LooseLimit) { & $add $i 'skipped' $false (Get-RBText 'triage.large') }
+            if (($i['sizeBytes'] ?? 0) -gt $LooseLimit) { & $add $i 'skipped' $false (Get-RBText 'triage.large') }
             elseif (-not $known -and -not $recent) { & $add $i 'skipped' $false (Get-RBText 'triage.orphan') }
             elseif ($i.sensitive) { & $add $i 'private' $false $null }
             else { & $add $i 'settings' $true (Get-RBText $(if ($known) { 'triage.unknown' } else { 'triage.recent' })) }

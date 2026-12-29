@@ -1,4 +1,4 @@
-# Sauvegarde automatique : exécution, tâche planifiée, notification.
+﻿# Sauvegarde automatique : exécution, tâche planifiée, notification.
 
 $script:TaskName = 'RelicBox - sauvegarde automatique'
 
@@ -62,21 +62,6 @@ function Invoke-RBRepositoryBackup {
         $result
     }
     finally { $lock.Dispose() }
-}
-
-function Show-RBNotification {
-    param([Parameter(Mandatory)][string]$Text, [switch]$Failure)
-    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    $icon = [Windows.Forms.NotifyIcon]::new()
-    try {
-        $icon.Icon = [Drawing.SystemIcons]::($(if ($Failure) { 'Warning' } else { 'Information' }))
-        $icon.Text = 'RelicBox'
-        $icon.Visible = $true
-        $icon.ShowBalloonTip(5000, 'RelicBox', $Text, $(if ($Failure) { 'Warning' } else { 'Info' }))
-        $end = [DateTime]::Now.AddSeconds(6)
-        while ([DateTime]::Now -lt $end) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
-    }
-    finally { $icon.Dispose() }
 }
 
 function Invoke-RBAutomatic {

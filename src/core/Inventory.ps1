@@ -1,4 +1,4 @@
-# Inventaire : construction, enregistrement, relecture, comparaison.
+﻿# Inventaire : construction, enregistrement, relecture, comparaison.
 
 function Get-RBProfileId {
     <# Identifiant aléatoire du couple PC + compte, créé au premier lancement. #>
@@ -23,7 +23,7 @@ function Get-RBMachine {
 
 function Get-RBUnclassified {
     <# Dossiers d'applications et dotfiles qu'aucun module ne connaît. #>
-    param([Parameter(Mandatory)]$Context, [string[]]$KnownPaths = @())
+    param([Parameter(Mandatory)]$Context, [string[]]$KnownPaths = @(), [long]$LooseLimit = $script:LooseLimit)
     $system = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'data/system-folders.json') -Raw | ConvertFrom-Json -AsHashtable
     foreach ($rootName in 'UserProfile', 'RoamingAppData', 'LocalAppData') {
         $root = $Context.Roots[$rootName]
@@ -46,7 +46,7 @@ function Get-RBUnclassified {
             if (-not $item.SizeBytes) { continue }
             # Date et secrets servent au tri. Hors de l'empreinte : elle resterait instable, et interdite pour un élément sensible.
             if ($item.Modified) { $item.Details = @{ modified = $item.Modified.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture) } }
-            if (-not $item.Sensitive -and $entry -is [IO.DirectoryInfo] -and $item.SizeBytes -le $script:LooseLimit -and (Test-RBSecretFolder $entry.FullName)) { $item.Sensitive = $true; $item.Fingerprint = $null }
+            if (-not $item.Sensitive -and $entry -is [IO.DirectoryInfo] -and $item.SizeBytes -le $LooseLimit -and (Test-RBSecretFolder $entry.FullName)) { $item.Sensitive = $true; $item.Fingerprint = $null }
             $item
         }
     }

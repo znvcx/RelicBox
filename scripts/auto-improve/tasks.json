@@ -21,21 +21,21 @@
     "title": "Outils externes, catalogue et configuration",
     "scope": "fix",
     "sensitive": true,
-    "focus": "Vérifie l'installation et l'appel des outils externes (PowerShell, age, restic, rclone via winget), le téléchargement et la vérification SHA-256/HTTPS du catalogue et des modules (ModuleStore.ps1, schemas/catalog.schema.json), l'absence de secrets ou clés codés en dur et les exclusions dans .gitignore."
+    "focus": "Vérifie l'installation et l'appel des outils externes (PowerShell, age, restic, rclone via winget), le téléchargement et la vérification SHA-256/HTTPS du catalogue et des modules (ModuleStore.ps1, catalog/catalog.json, schemas/catalog.schema.json), les données de référence (src/core/Triage.ps1, src/core/data/*.json), l'absence de secrets ou clés codés en dur et les exclusions dans .gitignore."
   },
   {
     "id": "bugs-logique",
     "area": "bugs",
     "title": "Erreurs de logique et cas limites PowerShell",
     "scope": "fix",
-    "focus": "Cherche les erreurs de logique propres à PowerShell et au domaine : comparaisons avec $null, tableaux à un élément déroulés, valeurs vides ou manquantes dans la config/manifestes, conditions inversées, dates et fuseaux horaires, calculs de rétention ou comparaisons d'inventaires."
+    "focus": "Cherche les erreurs de logique propres à PowerShell et au domaine (y compris dans src/core/Triage.ps1, src/core/data/*.json et catalog/catalog.json) : comparaisons avec $null, tableaux à un élément déroulés, valeurs vides ou manquantes dans la config/manifestes, conditions inversées, dates et fuseaux horaires, calculs de rétention ou comparaisons d'inventaires."
   },
   {
     "id": "bugs-erreurs",
     "area": "bugs",
     "title": "Gestion des erreurs et ressources",
     "scope": "fix",
-    "focus": "Cherche les erreurs avalées sans trace, les codes de sortie d'outils externes (age, restic, rclone) non vérifiés, les flux/processus/fichiers temporaires jamais libérés ou nettoyés en cas d'échec, et les messages d'erreur inutilisables pour l'utilisateur (src/lang/fr.json)."
+    "focus": "Cherche les erreurs avalées sans trace, les codes de sortie d'outils externes (age, restic, rclone) non vérifiés, les flux/processus/fichiers temporaires jamais libérés ou nettoyés en cas d'échec, y compris dans le lanceur (RelicBox.cmd, src/ui/Launch.ps1, src/ui/Start.ps1), et les messages d'erreur inutilisables pour l'utilisateur (src/lang/fr.json)."
   },
   {
     "id": "perf",
@@ -56,14 +56,14 @@
     "area": "interface",
     "title": "Évaluation du parcours utilisateur",
     "scope": "report",
-    "focus": "Mets-toi dans la peau d'un vrai utilisateur (débutant et habitué) et parcours de bout en bout les scénarios clés dans le code (src/ui/Start.ps1, App.ps1, MainWindow.xaml, KeyWindow.xaml, PromptWindow.xaml et relicbox.ps1) : premier lancement et installation des outils, création et sauvegarde de la clé de récupération, choix des éléments, sauvegarde locale ou Google Drive, simulation et restauration. Repère les impasses, risques de perte de clé/données et frictions d'interface. Pour chaque problème vérifié, consigne le scénario, fichier:ligne, l'impact et la correction recommandée."
+    "focus": "Mets-toi dans la peau d'un vrai utilisateur (débutant et habitué) et parcours de bout en bout les scénarios clés dans le code (RelicBox.cmd, src/ui/Launch.ps1, src/ui/Start.ps1, App.ps1, MainWindow.xaml, KeyWindow.xaml, PromptWindow.xaml et relicbox.ps1) : premier lancement et installation des outils, création et sauvegarde de la clé de récupération, choix des éléments, sauvegarde locale ou Google Drive, simulation et restauration. Repère les impasses, risques de perte de clé/données et frictions d'interface. Pour chaque problème vérifié, consigne le scénario, fichier:ligne, l'impact et la correction recommandée."
   },
   {
     "id": "tests",
     "area": "tests",
     "title": "Un test Pester sur une fonction importante",
     "scope": "fix",
-    "focus": "Choisis une fonction importante et peu testée dans src/core/ ou modules/ (validation, chemin portable, rétention, sauvegarde/restauration, catalogue) et ajoute un test ciblé avec Pester dans tests/unit/ ou tests/integration/. N'introduis pas de nouvel outil de test."
+    "focus": "Choisis une fonction importante et peu testée dans src/core/, src/ui/ ou modules/ (validation, chemin portable, rétention, sauvegarde/restauration, catalogue, interface WPF) et ajoute un test ciblé avec Pester dans tests/unit/ ou tests/integration/ (y compris Interface.Tests.ps1). N'introduis pas de nouvel outil de test."
   },
   {
     "id": "qualite",
@@ -77,7 +77,7 @@
     "area": "données",
     "title": "Persistance et intégrité des sauvegardes",
     "scope": "fix",
-    "focus": "Vérifie les lectures/écritures de fichiers JSON, archives chiffrées et dépôts restic : validation contre schemas/*.schema.json avant utilisation, écritures atomiques/fichiers temporaires, copie de sécurité avant restauration, et cohérence de l'état en cas d'interruption."
+    "focus": "Vérifie les lectures/écritures de fichiers JSON (y compris src/core/Triage.ps1, src/core/data/*.json et catalog/catalog.json), archives chiffrées et dépôts restic : validation contre schemas/*.schema.json avant utilisation, écritures atomiques/fichiers temporaires, copie de sécurité avant restauration, et cohérence de l'état en cas d'interruption."
   },
   {
     "id": "observabilite",
@@ -85,6 +85,13 @@
     "title": "Journaux et diagnostic des pannes",
     "scope": "fix",
     "focus": "Vérifie que les erreurs critiques (backup, restore, archive, repository, schedule, modules) sont journalisées via Log.ps1 avec un contexte utile et sans fuite de secrets, que les processus externes ont des délais ou annulations gérées et des messages actionnables."
+  },
+  {
+    "id": "modules-robustesse",
+    "area": "qualité",
+    "title": "Robustesse et idempotence des modules",
+    "scope": "fix",
+    "focus": "Audite les modules dans modules/* (module.json, module.ps1 et fichiers JSON associés : apps.json, browsers.json, files.json, editors.json, settings.json) et templates/module/ : conformité à schemas/module.schema.json, validité des JSON associés, détection fiable, gestion des erreurs système, idempotence de Restore et cas limites Windows 11."
   },
   {
     "id": "docs",

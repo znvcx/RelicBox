@@ -1,8 +1,8 @@
-#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
+﻿#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
 # Dépôt restic dans TestDrive. Les identifiants de test sont retirés du Gestionnaire d'identifiants à la fin.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'DepotCommun.ps1') }
-AfterAll { if ($location) { [RelicBox.Credentials]::Delete((Get-RBCredentialName $location)) } }
+AfterAll { if ($location) { [RelicBox.Credentials]::Delete((InModuleScope RelicBox -Parameters @{ Loc = $location } { Get-RBCredentialName $Loc })) } }
 
 Describe 'Sauvegardes suivantes' {
     It 'n''ajoute que ce qui change' {
@@ -45,9 +45,9 @@ Describe 'Sauvegardes suivantes' {
         # Trois sauvegardes le même jour : restic garde la dernière, et la plus ancienne tant que les quotas ne sont pas pleins.
         $kept = @(Get-RBSnapshot $depot)
         $kept | Should -HaveCount 2
-        $all = @((Invoke-RBRestic $depot 'snapshots', '--json').Output | ConvertFrom-Json)
+        $all = @(InModuleScope RelicBox -Parameters @{ Depot = $depot } { (Invoke-RBRestic $Depot 'snapshots', '--json').Output | ConvertFrom-Json })
         @($all | Where-Object { $_.tags -contains 'kind:files' } | ForEach-Object id | Sort-Object) | Should -Be @($kept.Files | Sort-Object)
-        { Invoke-RBMaintenance $depot (Get-RBProfileId (Get-Data 'alice')) @{ daily = 7; weekly = 4; monthly = 6 } -Full } | Should -Not -Throw
+        { InModuleScope RelicBox -Parameters @{ Depot = $depot; Profile = (Get-RBProfileId (Get-Data 'alice')) } { Invoke-RBMaintenance $Depot $Profile @{ daily = 7; weekly = 4; monthly = 6 } -Full } } | Should -Not -Throw
         (Open-RBSnapshot $depot (Get-RBSnapshot $depot)[0].Id).Files.Count | Should -Be $first.Files
     }
     It 'ne touche pas aux sauvegardes d''un autre compte' {

@@ -1,10 +1,14 @@
 ﻿# Sauvegarde : détection, sélection, collecte, archive.
 
-$script:LooseModule = 'unclassified'
-
 function Get-RBEntryFiles {
     <# Fichiers réels d'une entrée, sans caches, liens ni motifs exclus. #>
-    param([Parameter(Mandatory)]$Entry, [Parameter(Mandatory)]$Context, [string[]]$Exclude = @())
+    param(
+        [Parameter(Mandatory)]$Entry,
+        [Parameter(Mandatory)]$Context,
+        [string[]]$Exclude = @(),
+        [string[]]$ExcludedDirectories = $script:ExcludedDirectories,
+        [string[]]$ExcludedFiles = $script:ExcludedFiles
+    )
     $path = Resolve-RBPortablePath $Entry.path $Context.Roots
     if ($Entry.type -eq 'file') { return [pscustomobject]@{ Portable = $Entry.path; Path = $path } }
     $prefixLength = $path.TrimEnd('\').Length + 1
@@ -12,10 +16,10 @@ function Get-RBEntryFiles {
             if (-not $pattern) { continue }
             @{ Root = ($pattern -replace '^\*\*/', ''); Deep = '/' + ($pattern -replace '^\*\*/', '*/') }
         })
-    :fileLoop foreach ($file in [RelicBox.Disk]::List($path, $script:ExcludedDirectories)) {
+    :fileLoop foreach ($file in [RelicBox.Disk]::List($path, $ExcludedDirectories)) {
         $relative = $file.Substring($prefixLength).Replace('\', '/')
         $name = [IO.Path]::GetFileName($file)
-        foreach ($pattern in $script:ExcludedFiles) { if ($name -like $pattern) { continue fileLoop } }
+        foreach ($pattern in $ExcludedFiles) { if ($name -like $pattern) { continue fileLoop } }
         # « **/x » vise un nom à n'importe quelle profondeur.
         foreach ($pattern in $excludePatterns) { if ("/$relative" -like $pattern.Deep -or $relative -like $pattern.Root) { continue fileLoop } }
         [pscustomobject]@{ Portable = "$($Entry.path)/$relative"; Path = $file }
@@ -88,7 +92,8 @@ function New-RBBackup {
                 $item = $byKey[$collected.Key]
                 if (-not $item) { continue }
                 foreach ($entry in $collected.Entries | Where-Object { $_.type -in 'file', 'directory' }) {
-                    foreach ($file in Get-RBEntryFiles $entry $Context @($m.Manifest['excludes'] | Where-Object { $_ })) { $files[$file.Portable] = $file.Path }
+                    $excludes = @(@($m.Manifest['excludes']) + @($entry['excludes']) | Where-Object { $_ })
+                    foreach ($file in Get-RBEntryFiles $entry $Context $excludes) { $files[$file.Portable] = $file.Path }
                 }
                 $report.items += [ordered]@{ id = "$($m.Id):$($item.Key)"; name = $item.Name; sensitive = $item.Sensitive; entries = @($collected.Entries) }
             }

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/znvcx/RelicBox/main/schemas/config.schema.json",
+  "title": "Configuration locale RelicBox",
+  "description": "Configuration sans secret enregistrée dans %LOCALAPPDATA%\\RelicBox\\config.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "recipient": {
+      "oneOf": [
+        { "type": "string", "pattern": "^age1[0-9a-z]+$" },
+        { "type": "null" }
+      ],
+      "description": "Clé publique age (destinataire)."
+    },
+    "destination": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "null" }
+      ],
+      "description": "Dossier local ou dépôt distant rclone."
+    },
+    "retention": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "daily": { "type": "integer", "minimum": 0 },
+        "weekly": { "type": "integer", "minimum": 0 },
+        "monthly": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "include": { "type": "array", "items": { "type": "string" } },
+    "exclude": { "type": "array", "items": { "type": "string" } },
+    "sorted": { "type": "boolean" },
+    "private": { "type": "boolean" }
+  }
+}

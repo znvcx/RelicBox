@@ -1,8 +1,8 @@
-#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
+﻿#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
 # Dépôt restic dans TestDrive. Les identifiants de test sont retirés du Gestionnaire d'identifiants à la fin.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'DepotCommun.ps1') }
-AfterAll { if ($location) { [RelicBox.Credentials]::Delete((Get-RBCredentialName $location)) } }
+AfterAll { if ($location) { [RelicBox.Credentials]::Delete((InModuleScope RelicBox -Parameters @{ Loc = $location } { Get-RBCredentialName $Loc })) } }
 
 Describe 'Dépôt' {
     It 'sauvegarde et liste' {

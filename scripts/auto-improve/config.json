@@ -2,7 +2,7 @@
   "name": "RelicBox",
   "stack": "Windows 11, PowerShell 7.5+, WPF (XAML), Pester 5.x, age, restic, rclone",
   "contextFile": "README.md",
-  "projectRule": "Respecte l'architecture et les conventions existantes du projet (PowerShell 7.5+, modules dans modules/*, textes dans src/lang/fr.json, schémas dans schemas/*), n'ajoute aucune dépendance, garde la langue française déjà en place.",
+  "projectRule": "Respecte l'architecture et les conventions existantes du projet (PowerShell 7.5+ sauf src/ui/Start.ps1 qui doit rester compatible Windows PowerShell 5.1, modules dans modules/*, textes dans src/lang/fr.json, schémas dans schemas/*), n'ajoute aucune dépendance, garde la langue française déjà en place.",
   "protectedText": ".env*, .github/workflows/",
   "protectedPaths": [
     ".env*",
@@ -17,6 +17,10 @@
     {
       "label": "Tests Pester (unitaires et intégration)",
       "command": "pwsh -NoProfile -Command \"$r = Invoke-Pester tests -PassThru -Output Minimal; if ($r.FailedCount -gt 0 -or $r.TotalCount -eq 0) { exit 1 }\""
+    },
+    {
+      "label": "Syntaxe Windows PowerShell 5.1 (src/ui/Start.ps1)",
+      "command": "powershell.exe -NoProfile -Command \"$errors = $null; [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'src/ui/Start.ps1'), [ref]$null, [ref]$errors) | Out-Null; if ($errors) { $errors | ForEach-Object { Write-Error $_.Message }; exit 1 }\""
     }
   ],
   "allowedBash": [

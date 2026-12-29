@@ -1,8 +1,8 @@
-#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
+﻿#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
 # Dépôt restic dans TestDrive. Les identifiants de test sont retirés du Gestionnaire d'identifiants à la fin.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'DepotCommun.ps1') }
-AfterAll { if ($location) { [RelicBox.Credentials]::Delete((Get-RBCredentialName $location)) } }
+AfterAll { if ($location) { [RelicBox.Credentials]::Delete((InModuleScope RelicBox -Parameters @{ Loc = $location } { Get-RBCredentialName $Loc })) } }
 
 Describe 'Sauvegarde automatique' {
     It 'ne recommence pas dans l''heure' { Invoke-RBAutomatic (Get-Data 'alice') @{ Context = $a; Module = $modules } | Should -BeNullOrEmpty }
@@ -12,7 +12,7 @@ Describe 'Sauvegarde automatique' {
         (Get-RBState (Get-Data 'personne')).lastError | Should -Not -BeNullOrEmpty
     }
     It 'prépare une tâche sans élévation, sans l''enregistrer' {
-        $d = New-RBScheduleDefinition -Time '12:00' -AtLogOn
+        $d = InModuleScope RelicBox { New-RBScheduleDefinition -Time '12:00' -AtLogOn }
         $d.Trigger | Should -HaveCount 2
         "$($d.Principal.RunLevel)" | Should -Be 'Limited'
         $d.Action.Arguments | Should -BeLike '*relicbox.ps1" automatique'
@@ -40,7 +40,7 @@ Describe 'Modules ajoutés' {
     }
     It 'refuse un téléchargement dont l''empreinte est fausse' {
         Set-Content "$TestDrive\m.zip" 'x'
-        { Expand-RBCatalogModule "$TestDrive\m.zip" ('0' * 64) "$TestDrive\dl" } | Should -Throw '*empreinte*'
+        { InModuleScope RelicBox -Parameters @{ Zip = "$TestDrive\m.zip"; Folder = "$TestDrive\dl" } { Expand-RBCatalogModule $Zip ('0' * 64) $Folder } } | Should -Throw '*empreinte*'
     }
     It 'a un catalogue valide' { Get-Content "$repo/catalog/catalog.json" -Raw | Test-Json -SchemaFile "$repo/schemas/catalog.schema.json" | Should -BeTrue }
 }

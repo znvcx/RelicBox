@@ -1,4 +1,4 @@
-#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
+﻿#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
 # Pilote la vraie fenêtre, sans l'afficher : clé, destination, sauvegarde, puis restauration sur un autre faux compte.
 # RELICBOX_CAPTURES : dossier où enregistrer une image de chaque page.
 
@@ -59,12 +59,12 @@ BeforeAll {
         $app.Schedule = $null
         foreach ($v in 'ui', 'app', 'runspace', 'shared', 'timer') { Set-Variable $v (Get-Variable $v -ValueOnly) -Scope Script }
         # Les gestionnaires appellent ces fonctions par leur nom : elles doivent rester visibles après cette fonction.
-        foreach ($f in Get-ChildItem function: | Where-Object { $_.ScriptBlock.File -like '*\ui\App.ps1' }) { Set-Item "function:script:$($f.Name)" $f.ScriptBlock }
+        foreach ($f in Get-ChildItem function: | Where-Object { $_.ScriptBlock.File -like '*\src\ui\*.ps1' }) { Set-Item "function:script:$($f.Name)" $f.ScriptBlock }
         # Le dossier de travail peut avoir une vraie sauvegarde à côté.
         $app.Root = "$base\disque\RelicBox-application"
         $app.FindBackup = { param($Folder) Find-RBBackupFolder $Folder -Drive @() }
         $app.Nearby = $null
-        $script:DataPath = "$base\data-$Name"; $script:summarize = $summarize
+        $script:DataPath = "$base\data-$Name"
         $ui.SourcePath.Text = ''
         Show-Page 'PageHome'
     }
@@ -73,7 +73,7 @@ BeforeAll {
     $key = New-RBRecoveryKey
 }
 AfterAll {
-    [RelicBox.Credentials]::Delete((Get-RBCredentialName $location))
+    [RelicBox.Credentials]::Delete((InModuleScope RelicBox -Parameters @{ Loc = $location } { Get-RBCredentialName $Loc }))
     if ($registry -like 'HKCU:\Software\RelicBoxTests-*') { Remove-Item $registry -Recurse }
     if ((Split-Path $base -Leaf) -like 'relicbox-test-*') { Remove-Item -LiteralPath $base -Recurse -Force }
 }

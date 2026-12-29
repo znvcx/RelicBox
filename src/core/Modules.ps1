@@ -1,4 +1,21 @@
-# Chargement et exécution des modules.
+﻿# Chargement et exécution des modules.
+
+$script:ModuleScopes = @{}
+
+function Get-RBModuleScope {
+    param([Parameter(Mandatory)]$Module)
+    $stamp = (Get-Item -LiteralPath $Module.Entry -ErrorAction Stop).LastWriteTimeUtc.Ticks
+    $key = "$($Module.Id)|$($Module.Entry)|$stamp"
+    if (-not $script:ModuleScopes.ContainsKey($key)) {
+        $script:ModuleScopes[$key] = New-Module -Name "RelicBox.Module.$($Module.Id)" -ArgumentList $Module.Entry -ScriptBlock {
+            param($Entry)
+            $ErrorActionPreference = 'Stop'
+            . $Entry
+            Export-ModuleMember
+        }
+    }
+    $script:ModuleScopes[$key]
+}
 
 function Get-RBModule {
     <# Lit et valide chaque module.json. Un module invalide est renvoyé avec IsValid = $false, sans bloquer les autres. #>
@@ -53,12 +70,7 @@ function Invoke-RBModuleFunction {
     $output = [Collections.Generic.List[object]]::new()
     $failure = $null
     try {
-        $scope = New-Module -Name "RelicBox.Module.$($Module.Id)" -ArgumentList $Module.Entry -ScriptBlock {
-            param($Entry)
-            $ErrorActionPreference = 'Stop'
-            . $Entry
-            Export-ModuleMember
-        }
+        $scope = Get-RBModuleScope $Module
         # Au fil de l'eau : si le module échoue en route, ce qu'il a déjà renvoyé est conservé.
         & $scope { param($Function, $Arguments) & $Function @Arguments } $Function $Arguments 3>&1 | ForEach-Object { $output.Add($_) }
     }
@@ -86,7 +98,11 @@ function Invoke-RBDetect {
         $result.Messages = @(Get-RBText 'module.needsAdmin')
         return $result
     }
-    $missing = @($manifest['requires'] | Where-Object { $_ -and -not (Get-Command $_ -ErrorAction Ignore) })
+    $missing = @($manifest['requires'] | Where-Object {
+            if (-not $_) { return $false }
+            try { $null = Get-RBTool $_; $false }
+            catch { -not (Get-Command $_ -CommandType Cmdlet, Function -ErrorAction Ignore) }
+        })
     if ($missing -or ($manifest['minWindowsBuild'] -and $Context.Build -lt $manifest['minWindowsBuild'])) {
         $result.Status = 'unavailable'
         $result.Messages = @(Get-RBText 'module.unavailable' ($missing -join ', '))

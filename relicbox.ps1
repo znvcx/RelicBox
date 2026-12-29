@@ -48,6 +48,7 @@ param(
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 Import-Module (Join-Path $PSScriptRoot 'src/core/RelicBox.psd1') -Force -Global
+. (Join-Path $PSScriptRoot 'src/ui/Desktop.ps1')
 trap {
     Write-Verbose $_.ScriptStackTrace
     [Console]::Error.WriteLine("$(Get-RBText 'cli.error') $(Protect-RBText $_.Exception.Message)")
@@ -66,17 +67,6 @@ function Select-Module {
     $all | Where-Object Id -In $Module
 }
 
-function Set-PrivateClipboard([string]$Text) {
-    # Ces formats demandent à Windows de ne garder le texte ni dans l'historique, ni dans le presse-papiers en ligne.
-    Add-Type -AssemblyName System.Windows.Forms
-    $data = [Windows.Forms.DataObject]::new()
-    $data.SetText($Text)
-    $data.SetData('ExcludeClipboardContentFromMonitorProcessing', [IO.MemoryStream]::new([byte[]](0, 0, 0, 0)))
-    $data.SetData('CanIncludeInClipboardHistory', [IO.MemoryStream]::new([byte[]](0, 0, 0, 0)))
-    $data.SetData('CanUploadToCloudClipboard', [IO.MemoryStream]::new([byte[]](0, 0, 0, 0)))
-    [Windows.Forms.Clipboard]::SetDataObject($data, $true)
-}
-
 function Read-Secret([string]$Prompt) {
     # -MaskInput lit le clavier : avec une entrée redirigée, il attendrait sans fin.
     if ([Console]::IsInputRedirected) { [Console]::In.ReadLine() } else { Read-Host $Prompt -MaskInput }
@@ -91,13 +81,6 @@ function Read-Archive {
 }
 
 function Show-Progress([string]$Text) { Write-Progress -Activity 'RelicBox' -Status $Text }
-
-function Format-Size([AllowNull()]$Bytes) {
-    if (-not $Bytes) { return '' }
-    if ($Bytes -ge 1GB) { return '{0:N1} Go' -f ($Bytes / 1GB) }
-    if ($Bytes -ge 1MB) { return '{0:N1} Mo' -f ($Bytes / 1MB) }
-    '{0:N1} Ko' -f ($Bytes / 1KB)
-}
 
 switch ($Commande) {
     'aide' { Get-Help $PSCommandPath -Detailed }
@@ -118,18 +101,23 @@ switch ($Commande) {
     'analyser' {
         $modules = @(Select-Module)
         $config = Get-RBConfig $dataPath
+        $outputPath = if ($Sortie) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Sortie) }
         # Une analyse limitée à quelques modules ne peut pas dire ce qui reste à classer.
-        $inventory = New-RBInventory -Module $modules -ProfileId (Get-RBProfileId $dataPath) -SkipUnclassified:([bool]$Module) `
+        $analysis = Invoke-RBAnalysis -DataPath $dataPath -Module $modules -SkipUnclassified:([bool]$Module) -OutputPath $outputPath `
             -OnProgress { param($Id) Write-Progress -Activity 'RelicBox' -Status (Get-RBText 'cli.analyzing' $Id) }
         Write-Progress -Activity 'RelicBox' -Completed
+        $inventory = $analysis.Inventory
+        $triage = $analysis.Triage
 
         foreach ($group in $inventory.items | Group-Object { $_.category }) {
             $size = ($group.Group | ForEach-Object { $_['sizeBytes'] } | Measure-Object -Sum).Sum
-            '{0,-28} {1,5}   {2}' -f (Get-RBText "category.$($group.Name)"), $group.Count, (Format-Size $size)
+            '{0,-28} {1,5}   {2}' -f (Get-RBText "category.$($group.Name)"), $group.Count, (Format-RBSize $size)
             if ($Detail) {
                 foreach ($i in $group.Group) {
+                    $t = $triage[$i.id]
+                    $default = if ($t) { $t.Keep -or ($t.Group -eq 'private' -and $config.private) } else { [bool]$i.defaultSelected }
                     $flag = if ($i.sensitive) { " [$(Get-RBText 'cli.sensitive')]" }
-                    '    [{0}] {1}{2}  {3}' -f $(if (Test-RBSelected $i.id $i.defaultSelected $config) { 'x' } else { ' ' }), $(if ($i.category -eq 'unclassified') { $i.path } else { $i.name }), $flag, (Format-Size $i['sizeBytes'])
+                    '    [{0}] {1}{2}  {3}' -f $(if (Test-RBSelected $i.id $default $config) { 'x' } else { ' ' }), $(if ($i.category -eq 'unclassified') { $i.path } else { $i.name }), $flag, (Format-RBSize $i['sizeBytes'])
                 }
             }
         }
@@ -138,14 +126,7 @@ switch ($Commande) {
         }
         Get-RBText 'cli.summary' $inventory.items.Count @($inventory.items | Where-Object { $_.sensitive }).Count `
             @($inventory.items | Where-Object { $_.category -eq 'unclassified' }).Count
-        # Les analyses partielles restent à part, pour ne pas fausser « comparer ».
-        if (-not $Sortie) {
-            $name = "$([DateTime]::Now.ToString('yyyy-MM-dd_HHmmss'))$(if ($Module) { '.partiel' }).inventory.json"
-            $Sortie = Join-Path $inventoryPath $name
-        }
-        $Sortie = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Sortie)
-        Export-RBInventory $inventory $Sortie
-        Get-RBText 'cli.saved' $Sortie
+        Get-RBText 'cli.saved' $analysis.Path
     }
 
     'comparer' {
@@ -165,7 +146,7 @@ switch ($Commande) {
         $key = New-RBRecoveryKey
         try {
             $copied = $false
-            try { Set-PrivateClipboard $key; $copied = $true } catch { Write-Verbose "$_" }
+            try { Set-RBPrivateClipboard $key; $copied = $true } catch { Write-Verbose "$_" }
             Get-RBText $(if ($copied) { 'key.intro' } else { 'key.introNoClipboard' }) | Out-Host
             "`n    $key`n" | Out-Host
             Get-RBText 'key.save' | Out-Host
@@ -173,7 +154,7 @@ switch ($Commande) {
         }
         finally {
             # Presse-papiers vidé et écran effacé : la clé recollée vient forcément d'ailleurs.
-            if ($copied) { try { [Windows.Forms.Clipboard]::Clear() } catch { Write-Verbose "$_" } }
+            if ($copied) { Clear-RBClipboard }
             try { Clear-Host } catch { Write-Verbose "$_" }  # sortie redirigée : rien à effacer
             Write-Host "`e[3J" -NoNewline
         }
@@ -199,12 +180,12 @@ switch ($Commande) {
         if (-not $Sortie) { $Sortie = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'RelicBox' }
         $target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Sortie)
         if ($target -notlike '*.relicbox.age') { $target = Join-Path $target "$([DateTime]::Now.ToString('yyyy-MM-dd_HHmmss')).relicbox.age" }
-        $result = New-RBBackup -Module @(Select-Module) -Config (Get-RBConfig $dataPath) -ProfileId (Get-RBProfileId $dataPath) -Path $target -OnProgress { param($t) Show-Progress $t }
+        $result = Invoke-RBArchiveBackup -DataPath $dataPath -Module @(Select-Module) -Path $target -OnProgress { param($t) Show-Progress $t }
         Write-Progress -Activity 'RelicBox' -Completed
         foreach ($m in $result.Modules | Where-Object { $_.status -ne 'ok' }) { Write-Warning ('{0} ({1}) {2}' -f $m.id, (Get-RBText "status.$($m.status)"), ($m['messages'] -join ' ; ')) }
         foreach ($f in $result.Unreadable) { Write-Warning (Get-RBText 'cli.unreadable' $f) }
         $status = if ($result.Status -eq 'complete') { 'ok' } else { Get-RBText 'status.partial' }
-        Get-RBText 'cli.backupDone' $status $result.Items $result.Files (Format-Size (Get-Item -LiteralPath $target).Length)
+        Get-RBText 'cli.backupDone' $status $result.Items $result.Files (Format-RBSize (Get-Item -LiteralPath $target).Length)
         $target
     }
 
@@ -214,7 +195,7 @@ switch ($Commande) {
     }
 
     'nouveau-module' {
-        if (-not $Id) { $Id = ($Nom.Normalize('FormD') -replace '\p{M}' -replace '[^A-Za-z0-9]+', '-').Trim('-').ToLowerInvariant() }
+        if (-not $Id) { $Id = ConvertTo-RBModuleId $Nom }
         New-RBModuleFromTemplate -Id $Id -Name $Nom
     }
 
@@ -231,15 +212,10 @@ switch ($Commande) {
         $context = New-RBRestoreContext $opened
         $plan = @(New-RBRestorePlan $opened $modules $context -Include $filter)
 
+        $formatted = Format-RBRestorePlan $plan -Detail:$Detail
         "`n$(Get-RBText 'cli.planTitle')"
-        foreach ($group in $plan | Group-Object Kind) {
-            $shown = @($group.Group | Where-Object { $Detail -or $_.State -ne 'same' })
-            if (-not $shown) { continue }
-            "`n$(Get-RBText "kind.$($group.Name)")"
-            foreach ($o in $shown) { '  {0,-14} {1}' -f (Get-RBText "state.$($o.State)"), $o.Label }
-        }
-        $count = { param($State) @($plan | Where-Object State -EQ $State).Count }
-        "`n$(Get-RBText 'cli.planCounts' (& $count 'create') (& $count 'replace') (& $count 'same') (& $count 'todo'))"
+        if ($formatted.Text) { "`n$($formatted.Text)" }
+        "`n$(Get-RBText 'cli.planCounts' $formatted.Count.create $formatted.Count.replace $formatted.Count.same $formatted.Count.todo)"
         if ($Simulation) { return }
         if (-not ($plan | Where-Object State -In 'create', 'replace')) { return Get-RBText 'cli.nothingToDo' }
 
@@ -263,10 +239,8 @@ switch ($Commande) {
         }
         $missing = @(Test-RBRestore $opened $modules $context -Include $filter | Where-Object Status -EQ 'missing')
         if ($missing) { Write-Warning (Get-RBText 'cli.notInPlace' ($missing.ItemId -join ', ')) }
-        $report = Join-Path $dataPath "reports/$stamp.json"
-        $null = New-Item -ItemType Directory -Path (Split-Path $report) -Force
-        [ordered]@{ archive = $opened.Path; operations = $rows; missing = @($missing.ItemId) } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $report -Encoding utf8NoBOM
-        "`n$(Get-RBText 'cli.report' $report)"
+        $report = Save-RBRestoreReport -DataPath $dataPath -Stamp $stamp -ArchivePath $opened.Path -Rows $rows -Missing @($missing.ItemId) -UndoPath $undo?.Path
+        "`n$(Get-RBText 'cli.report' $report.JsonPath)"
         Get-RBText 'cli.signOut'
     }
 }

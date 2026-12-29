@@ -1,4 +1,4 @@
-#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
+﻿#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
 # Scénario de référence : sauvegarde sur le faux compte A, restauration sur le faux compte B.
 # Les dossiers sont dans TestDrive et le registre dans TestRegistry. Le vrai compte n'est jamais modifié.
 
@@ -80,7 +80,8 @@ Describe 'Sauvegarde' {
     It 'signale un fichier verrouillé sans perdre le reste' {
         $lock = [IO.File]::Open("$ua\.gitconfig", 'Open', 'ReadWrite', 'None')
         try {
-            $r = Write-RBArchive (New-RBManifest $id $a) ([ordered]@{ '{UserProfile}/.gitconfig' = "$ua\.gitconfig"; '{RoamingAppData}/vlc/vlcrc' = "$ua\AppData\Roaming\vlc\vlcrc" }) $config.recipient "$TestDrive\sorties3\c.age"
+            $manifest = InModuleScope RelicBox -Parameters @{ ProfileId = $id; Context = $a } { New-RBManifest $ProfileId $Context }
+            $r = Write-RBArchive $manifest ([ordered]@{ '{UserProfile}/.gitconfig' = "$ua\.gitconfig"; '{RoamingAppData}/vlc/vlcrc' = "$ua\AppData\Roaming\vlc\vlcrc" }) $config.recipient "$TestDrive\sorties3\c.age"
         }
         finally { $lock.Dispose() }
         $r.Unreadable | Should -Be '{UserProfile}/.gitconfig'
@@ -194,7 +195,7 @@ Describe 'Garde-fous' {
         { Set-RBRegistryValue $c @{ key = 'HKLM\Software\x'; name = 'a'; kind = 'String'; data = 'b' } } | Should -Throw
         { Resolve-RBPortablePath '{UserProfile}/../alice/x' $c.Roots } | Should -Throw
     }
-    It 'refuse un identifiant de logiciel suspect' { { Install-RBPackage '--override x' } | Should -Throw '*refusé*' }
+    It 'refuse un identifiant de logiciel suspect' { { InModuleScope RelicBox { Install-RBPackage '--override x' } } | Should -Throw '*refusé*' }
     It 'laisse à l''utilisateur ce qui demande des droits administrateur' {
         $c.IsAdmin = $false
         (Invoke-RBRestore @(New-RBOperation module.action $item 'x' -NeedsAdmin) $archive $key $modules $c).Result | Should -Be 'manual'
@@ -218,14 +219,19 @@ Describe 'Logiciels et extensions' {
     It 'n''installe que ce qui manque' {
         Set-Item function:global:winget -Value {
             $global:LASTEXITCODE = 0
-            if ($args[0] -eq 'list') { 'Nom      ID         Version Source'; '-----------------------------------'; 'Présent  A.Present  1       winget' } else { $global:installed = $args }
+            if ($args[0] -eq 'list') { 'Nom      ID         Version Source'; '-----------------------------------'; 'Présent  A.Present  1       winget' }
         }
         $winget = Get-RBModule | Where-Object Id -EQ 'winget'
         $entry = { param($i, $s) @{ id = "winget:$i"; name = $i; entries = @(@{ type = 'data'; value = @{ source = $s; packageId = $i } }) } }
         $data = [pscustomobject]@{ Path = $path; Files = @{}; Manifest = @{ modules = @(@{ id = 'winget'; dataVersion = 1; items = @((& $entry 'A.Present' 'winget'), (& $entry 'B.Absent' 'winget'), (& $entry 'Maison' 'manual')) }) } }
         $p = @(New-RBRestorePlan $data @($winget) $c)
         $p.State | Should -Be 'same', 'create', 'todo'
-        (Invoke-RBRestore $p $data $key @($winget) $c).Result | Sort-Object | Should -Be 'done', 'manual', 'skipped'
+        $global:installed = $null
+        $results = InModuleScope RelicBox -Parameters @{ Plan = $p; Data = $data; Key = $key; Modules = @($winget); Context = $c } {
+            Mock Invoke-RBTool { $global:installed = $Arguments; [pscustomobject]@{ ExitCode = 0; Output = ''; Error = '' } }
+            Invoke-RBRestore $Plan $Data $Key $Modules $Context
+        }
+        $results.Result | Sort-Object | Should -Be 'done', 'manual', 'skipped'
         $global:installed | Should -Contain 'B.Absent'
     }
 }

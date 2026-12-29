@@ -318,3 +318,43 @@ Describe 'Disques' {
         Find-RBBackupFolder -Folder "$TestDrive\rien" -Drive @() | Should -BeNullOrEmpty
     }
 }
+
+Describe 'Schémas config/state et workflows partagés' {
+    It 'valide config.schema.json et state.schema.json' {
+        '{"recipient":null,"destination":"E:\\RelicBox","retention":{"daily":7,"weekly":4,"monthly":6},"include":[],"exclude":[],"sorted":true,"private":false}' |
+            Test-Json -SchemaFile "$repo/schemas/config.schema.json" | Should -BeTrue
+        '{"known":["dotfiles:.gitconfig"],"lastBackup":"2026-12-29T10:00:00Z","lastMaintenance":null,"lastError":null}' |
+            Test-Json -SchemaFile "$repo/schemas/state.schema.json" | Should -BeTrue
+        '{"inconnu":1}' | Test-Json -SchemaFile "$repo/schemas/config.schema.json" -ErrorAction Ignore | Should -BeFalse
+        '{"inconnu":1}' | Test-Json -SchemaFile "$repo/schemas/state.schema.json" -ErrorAction Ignore | Should -BeFalse
+    }
+
+    It 'normalise les identifiants de modules et formate les tailles' {
+        ConvertTo-RBModuleId 'Mon Appli — Édition 2!' | Should -Be 'mon-appli-edition-2'
+        Format-RBSize 0 | Should -Be ''
+        Format-RBSize 1024 | Should -Be '1 Ko'
+    }
+
+    It 'applique excludes par entrée dans New-RBBackup' {
+        $src = New-Item -ItemType Directory "$TestDrive\entry-excl" -Force
+        Set-Content "$src\garde.txt" 'ok'
+        Set-Content "$src\ignore.log" 'skip'
+        $ctx = New-RBContext -Roots @{ UserProfile = $src.FullName }
+        $m = New-TestModule 'excl-mod' @'
+function Detect { param($Context) New-RBItem -Key cfg -Name 'Cfg' -Path $Context.Roots.UserProfile -DefaultSelected $true }
+function Collect {
+    param($Context, $Items)
+    $entry = New-RBPathEntry $Context $Context.Roots.UserProfile
+    $entry.excludes = @('*.log')
+    New-RBCollected -Key cfg -Entries @($entry)
+}
+'@
+        $key = New-RBRecoveryKey
+        $recipient = Get-RBRecipient $key
+        $archivePath = "$TestDrive\excl.relicbox.age"
+        $null = New-RBBackup -Module @($m) -Config @{ recipient = $recipient; include = @(); exclude = @() } -ProfileId ([guid]::NewGuid().ToString()) -Path $archivePath -Context $ctx
+        $opened = Open-RBArchive $archivePath $key
+        $opened.Files.Keys | Should -Contain 'files/UserProfile/garde.txt'
+        $opened.Files.Keys | Should -Not -Contain 'files/UserProfile/ignore.log'
+    }
+}
