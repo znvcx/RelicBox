@@ -1,8 +1,8 @@
 {
   "name": "RelicBox",
-  "stack": "à préciser",
+  "stack": "Windows 11, PowerShell 7.5+, WPF (XAML), Pester 5.x, age, restic, rclone",
   "contextFile": "README.md",
-  "projectRule": "Respecte l'architecture et les conventions existantes du projet, n'ajoute aucune dépendance, garde la langue des textes et des commentaires déjà en place.",
+  "projectRule": "Respecte l'architecture et les conventions existantes du projet (PowerShell 7.5+, modules dans modules/*, textes dans src/lang/fr.json, schémas dans schemas/*), n'ajoute aucune dépendance, garde la langue française déjà en place.",
   "protectedText": ".env*, .github/workflows/",
   "protectedPaths": [
     ".env*",
@@ -13,13 +13,19 @@
     "^\\.github/workflows/"
   ],
   "changelog": false,
-  "checks": [],
+  "checks": [
+    {
+      "label": "Tests Pester (unitaires et intégration)",
+      "command": "pwsh -NoProfile -Command \"$r = Invoke-Pester tests -PassThru -Output Minimal; if ($r.FailedCount -gt 0 -or $r.TotalCount -eq 0) { exit 1 }\""
+    }
+  ],
   "allowedBash": [
     "git diff:*",
     "git status:*",
     "git log:*",
     "git ls-files:*",
-    "git grep:*"
+    "git grep:*",
+    "pwsh:*"
   ],
   "branch": "main"
 }
