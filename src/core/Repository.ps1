@@ -67,6 +67,46 @@ function Connect-RBDrive {
     $script:DriveLocation
 }
 
+# --- Disques --------------------------------------------------------------
+
+function Get-RBLocalDrive {
+    <# Disques locaux prêts, sans le lecteur virtuel de Google Drive. #>
+    [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -in 'Fixed', 'Removable' -and $_.IsReady -and $_.VolumeLabel -notlike 'Google Drive*' }
+}
+
+function Get-RBPlace {
+    <#
+    .SYNOPSIS
+    Endroits où sauvegarder, du plus sûr au moins sûr. Lecture seule.
+    .OUTPUTS
+    Kind : removable, otherDisk, sameDisk, system, ou unknown si Windows ne dit pas de quel disque il s'agit.
+    #>
+    param([long]$MinimumFree = 2GB)
+    $system = [Environment]::GetEnvironmentVariable('SystemDrive')
+    $disks = @{}
+    try { foreach ($p in Get-Partition -ErrorAction Stop) { if ($p.DriveLetter -match '[A-Z]') { $disks["$($p.DriveLetter):"] = $p.DiskNumber } } } catch { $disks = @{} }
+    $order = 'removable', 'otherDisk', 'unknown', 'sameDisk', 'system'
+    @(foreach ($d in Get-RBLocalDrive) {
+            if ($d.AvailableFreeSpace -lt $MinimumFree) { continue }
+            $name = $d.Name.TrimEnd('\')
+            $kind = if ($name -eq $system) { 'system' }
+            elseif ("$($d.DriveType)" -eq 'Removable') { 'removable' }
+            elseif (-not $disks.ContainsKey($name) -or -not $disks.ContainsKey($system)) { 'unknown' }
+            elseif ($disks[$name] -eq $disks[$system]) { 'sameDisk' }
+            else { 'otherDisk' }
+            # Sur le disque de Windows, un dossier hors du profil reste lisible depuis un autre compte.
+            [pscustomobject]@{ Drive = $name; Label = $d.VolumeLabel; Free = $d.AvailableFreeSpace; Kind = $kind; Path = [IO.Path]::Combine($d.Name, $(if ($kind -eq 'system') { 'Sauvegardes' } else { 'RelicBox' })) }
+        }) | Sort-Object { $order.IndexOf($_.Kind) }, { -$_.Free }
+}
+
+function Find-RBBackupFolder {
+    <# Dossiers qui contiennent déjà un dépôt RelicBox : ceux indiqués, puis les emplacements habituels de chaque disque. #>
+    param([string[]]$Folder = @(), [string[]]$Drive = @(Get-RBLocalDrive | ForEach-Object Name))
+    # Join-Path échoue sur un disque que PowerShell ne connaît pas encore, comme une clé USB tout juste branchée.
+    $candidates = @($Folder) + @(foreach ($d in $Drive) { $d; [IO.Path]::Combine($d, 'RelicBox'); [IO.Path]::Combine($d, 'Sauvegardes') })
+    $candidates | Where-Object { $_ -and [IO.File]::Exists([IO.Path]::Combine($_, 'RelicBox-depot', 'config')) } | Select-Object -Unique
+}
+
 # --- Connexion ------------------------------------------------------------
 
 function Resolve-RBLocation {

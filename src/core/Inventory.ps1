@@ -43,7 +43,11 @@ function Get-RBUnclassified {
             if ($known.Contains($entry.Name) -or $entry.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { continue }
             try { $item = New-RBItem -Key "$rootName/$($entry.Name)" -Name $entry.Name -Path $entry.FullName -DefaultSelected $false }
             catch { continue }
-            if ($item.SizeBytes -gt 0) { $item }
+            if (-not $item.SizeBytes) { continue }
+            # Date et secrets servent au tri. Hors de l'empreinte : elle resterait instable, et interdite pour un élément sensible.
+            if ($item.Modified) { $item.Details = @{ modified = $item.Modified.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture) } }
+            if (-not $item.Sensitive -and $entry -is [IO.DirectoryInfo] -and $item.SizeBytes -le $script:LooseLimit -and (Test-RBSecretFolder $entry.FullName)) { $item.Sensitive = $true; $item.Fingerprint = $null }
+            $item
         }
     }
 }

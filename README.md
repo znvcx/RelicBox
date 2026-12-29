@@ -1,14 +1,16 @@
 # RelicBox
 
-Outil de sauvegarde et de restauration de la configuration d'un PC Windows 11 : logiciels, réglages et fichiers de configuration. On coche ce qu'on veut garder, l'outil le sauvegarde chiffré, puis le remet en place sur un nouveau PC ou un nouveau compte Windows.
+Outil de sauvegarde et de restauration de la configuration d'un PC Windows 11 : logiciels, réglages et fichiers de configuration. L'outil trie lui-même ce qui mérite d'être gardé, le sauvegarde chiffré, puis le remet en place sur un nouveau PC ou un nouveau compte Windows.
 
 > **État : version de test.** Toutes les fonctions prévues sont écrites et testées automatiquement, mais la restauration n'a pas encore été essayée sur un vrai compte neuf. Gardez une autre sauvegarde.
 
 ## Démarrer
 
-1. Téléchargez le projet (**Code > Download ZIP**) et décompressez-le.
+1. Téléchargez le fichier ZIP de la [dernière version](https://github.com/znvcx/RelicBox/releases/latest) et décompressez-le.
 2. Lancez `RelicBox.cmd`. Il propose d'installer ce qui manque : PowerShell 7, age, restic et rclone.
-3. Créez votre clé de récupération, choisissez une destination, puis sauvegardez.
+3. Sur l'accueil, choisissez **Commencer**. RelicBox choisit lui-même ce qui est utile et laisse le reste de côté. Il ne pose qu'une question : garder aussi vos mots de passe et vos clés, ou non. L'assistant enchaîne ensuite les étapes : éléments, clé de récupération, destination, sauvegarde automatique, puis première sauvegarde.
+
+Pour retrouver vos affaires sur un autre PC ou un autre compte, choisissez **Restaurer une sauvegarde**.
 
 Pour essayer la restauration sans risque : [essai sur un compte jetable](docs/essai-nouveau-compte.md).
 

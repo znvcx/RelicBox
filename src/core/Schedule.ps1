@@ -27,7 +27,8 @@ function Invoke-RBRepositoryBackup {
     .SYNOPSIS
     Sauvegarde vers la destination configurée, puis entretien. Une seule exécution à la fois.
     .PARAMETER Automatic
-    Les éléments jamais vus ne sont pas ajoutés en silence : ils sont comptés dans NewItems.
+    Si le tri automatique a été validé, il est refait : les nouveautés utiles sont ajoutées, et signalées dans NewItems.
+    Sinon, les éléments jamais vus ne sont pas sauvegardés, seulement signalés dans NewItems.
     #>
     param([Parameter(Mandatory)][string]$DataPath, [switch]$Automatic, $Context = (New-RBContext), [object[]]$Module = @(Get-RBModule), $Repository, [scriptblock]$OnProgress)
     $config = Get-RBConfig $DataPath
@@ -42,8 +43,14 @@ function Invoke-RBRepositoryBackup {
         if ($Repository.Location -notlike 'rclone:*' -and -not (Test-Path -LiteralPath $Repository.Location)) { throw (Get-RBText 'repo.unreachable' $Repository.Location) }
         $state = Get-RBState $DataPath
         $profileId = Get-RBProfileId $DataPath
-        $known = if ($Automatic -and $state.known) { [string[]]$state.known }
+        $sorted = $Automatic -and $config.sorted
+        if ($sorted) {
+            if ($OnProgress) { & $OnProgress (Get-RBText 'ui.triage.running') }
+            $config = Resolve-RBSelection $config $Module $profileId $Context
+        }
+        $known = if ($Automatic -and -not $sorted -and $state.known) { [string[]]$state.known }
         $result = New-RBBackup -Module $Module -Config $config -ProfileId $profileId -Repository $Repository -Context $Context -Known $known -OnProgress $OnProgress
+        if ($sorted -and $state.known) { $result.NewItems = @($result.Modules | Where-Object { $_.id -ne $script:LooseModule } | ForEach-Object { $_.items } | ForEach-Object { $_.id } | Where-Object { $_ -notin $state.known }) }
         if (-not $known) { $state.known = @($result.Detected) }
         $state.lastBackup = [DateTime]::UtcNow.ToString('o')
         $state.lastError = $null
@@ -80,7 +87,7 @@ function Invoke-RBAutomatic {
     try {
         $result = Invoke-RBRepositoryBackup -DataPath $DataPath -Automatic @Arguments
         $text = Get-RBText $(if ($result.Status -eq 'complete') { 'auto.done' } else { 'auto.partial' }) $result.Items
-        if ($result.NewItems) { $text += ' ' + (Get-RBText 'auto.newItems' $result.NewItems.Count) }
+        if ($result.NewItems) { $text += ' ' + (Get-RBText $(if ((Get-RBConfig $DataPath).sorted) { 'auto.addedItems' } else { 'auto.newItems' }) $result.NewItems.Count) }
         [pscustomobject]@{ Text = $text; Failure = $false }
     }
     catch {

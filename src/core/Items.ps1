@@ -27,16 +27,19 @@ function New-RBItem {
     )
     $isSensitive = [bool]$Sensitive
     $size = $null
+    $modified = $null
     $parts = @()
     if ($Path) {
         $info = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
         if ($info.PSIsContainer) {
             $stats = Measure-RBDirectory $Path
             $size = $stats.Bytes
+            if ($stats.LastWriteTicks) { $modified = [datetime]::new($stats.LastWriteTicks, 'Utc') }
             $parts += "$($stats.Files)|$($stats.Bytes)|$($stats.LastWriteTicks)"
         }
         else {
             $size = $info.Length
+            $modified = $info.LastWriteTimeUtc
             if (-not $isSensitive -and $size -le 1MB) {
                 # Lecture partagée : le fichier peut être ouvert par son application.
                 $stream = [IO.FileStream]::new($info.FullName, 'Open', 'Read', 'ReadWrite, Delete')
@@ -58,6 +61,7 @@ function New-RBItem {
         Description     = $Description
         Path            = $Path
         SizeBytes       = $size
+        Modified        = $modified
         Sensitive       = $isSensitive
         NeedsAdmin      = [bool]$NeedsAdmin
         DefaultSelected = $DefaultSelected -and -not $isSensitive

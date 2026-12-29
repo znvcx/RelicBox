@@ -26,6 +26,23 @@ function Test-RBSecretText {
     $Text -match $script:SecretTextPattern
 }
 
+function Test-RBSecretFolder {
+    <# Vrai si un fichier du dossier porte un nom de secret, ou si un petit fichier de réglages en contient un. #>
+    param([Parameter(Mandatory)][string]$Path)
+    foreach ($file in [RelicBox.Disk]::List($Path, $script:ExcludedDirectories)) {
+        $info = [IO.FileInfo]::new([IO.Path]::Combine($Path, $file))
+        if ($info.Extension -notin '.json', '.ini', '.toml', '.yaml', '.yml', '.conf', '.cfg', '.config', '.env', '.xml', '.txt', '.key', '.pem', '') { continue }
+        if (Test-RBSecretName $info.BaseName) { return $true }
+        if (-not $info.Exists -or $info.Length -gt 1MB) { continue }
+        try {
+            $reader = [IO.StreamReader]::new([IO.FileStream]::new($info.FullName, 'Open', 'Read', 'ReadWrite, Delete'))
+            try { if (Test-RBSecretText $reader.ReadToEnd()) { return $true } } finally { $reader.Dispose() }
+        }
+        catch { continue }
+    }
+    $false
+}
+
 function Protect-RBText {
     <# Remplace les secrets reconnaissables avant tout affichage ou enregistrement. #>
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)

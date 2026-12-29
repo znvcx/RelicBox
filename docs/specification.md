@@ -51,7 +51,7 @@ La simulation affiche ce plan, et la restauration exécute le même plan. Une op
 
 - Il ne contient jamais la valeur d'un secret, ni l'empreinte d'un élément sensible : l'empreinte d'un secret court permettrait de le deviner.
 - `state: absent` désigne un élément coché auparavant et qui n'existe plus.
-- Un élément qu'aucun module ne connaît a `module: null` et la catégorie `unclassified` (« À classer »). Il est décoché par défaut. S'il est coché, son dossier est copié tel quel.
+- Un élément qu'aucun module ne connaît a `module: null` et la catégorie `unclassified` (« À classer »). Il est décoché par défaut (`defaultSelected`), mais le tri automatique le garde s'il pèse moins de 100 Mo et appartient à un logiciel installé ou a été modifié depuis moins de 90 jours. Gardé, son dossier est copié tel quel. Si un secret y est repéré, il rejoint les éléments sensibles.
 - La comparaison de deux inventaires donne les éléments ajoutés, supprimés et modifiés. Si un module n'a pas pu finir, ses éléments manquants sont « non vérifiés », pas « supprimés ».
 - Lors d'une sauvegarde automatique, un nouvel élément n'est jamais ajouté en silence : il est signalé et attend un choix.
 

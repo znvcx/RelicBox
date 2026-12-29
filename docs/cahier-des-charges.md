@@ -83,9 +83,11 @@ Tous les modules sont **décochables**. Les caches, journaux, `node_modules`, `.
 
 ## 6. Interface graphique
 
-- Fenêtre unique, avec à gauche les catégories et à droite les éléments cochables.
+- Fenêtre unique à quatre entrées : **Accueil**, **Sauvegarder**, **Restaurer**, **Réglages**.
+- Sauvegarder et Restaurer sont des assistants : une étape à la fois, dans l'ordre, avec un seul bouton principal.
+- Choix des éléments : RelicBox trie tout, explique ce qu'il garde ou laisse de côté, et ne pose qu'une question : garder ou non les éléments sensibles. Une fois ce tri validé, les sauvegardes automatiques le refont et ajoutent les nouveautés utiles. La liste complète reste accessible, avec les groupes à gauche et les éléments cochables à droite.
 - Pour chaque élément : nom, description, taille estimée, état (détecté / absent), option « sensible » visible.
-- Boutons : **Analyser**, **Sauvegarder maintenant**, **Restaurer**, **Planification**, **Destination**, **Journal**.
+- Une fois configuré : état de la sauvegarde et **Sauvegarder maintenant** dès l'accueil. Chaque réglage se modifie seul, sans refaire l'assistant.
 - Mode simulation visible avant toute restauration.
 - Aucune action destructive sans confirmation.
 

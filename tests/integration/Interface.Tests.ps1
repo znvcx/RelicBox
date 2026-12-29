@@ -15,10 +15,14 @@ BeforeAll {
 `$roots = [ordered]@{ UserProfile = '$base\$name'; RoamingAppData = '$base\$name\AppData\Roaming'; LocalAppData = '$base\$name\AppData\Local'; Documents = '$base\$name\Documents'; Desktop = '$base\$name\Desktop'; StartMenu = '$base\$name\Menu'; Fonts = '$base\$name\Fonts' }
 `$global:options = @{ Context = New-RBContext -Roots `$roots -Hkcu '$registry\$name'; Module = @(Get-RBModule -Path '$repo\modules' | Where-Object Id -In 'dotfiles', 'environment', 'appdata') }
 `$global:restorePoint = { `$false }
+`$global:findPlaces = { if (Test-Path '$base\disques.txt') {
+    [pscustomobject]@{ Drive = 'X:'; Label = 'Externe'; Free = 2TB; Kind = 'otherDisk'; Path = '$base\externe' }
+    [pscustomobject]@{ Drive = 'C:'; Label = ''; Free = 50GB; Kind = 'system'; Path = '$base\interne' } } }
 "@
     }
     $null = New-Item -ItemType Directory "$base\alice\.ssh", "$base\alice\AppData\Roaming\vlc", "$base\alice\AppData\Roaming\Inconnu"
     Set-Content "$base\alice\.gitconfig" 'alice'; Set-Content "$base\alice\.ssh\cle" 'privee'; Set-Content "$base\alice\AppData\Roaming\vlc\vlcrc" 'v'; Set-Content "$base\alice\AppData\Roaming\Inconnu\a" 'x'
+    (Get-Item "$base\alice\AppData\Roaming\Inconnu\a").LastWriteTime = [datetime]::Now.AddDays(-400)
     $null = New-ItemProperty "$registry\alice\Environment" -Name EDITOR -Value code
 
     function Wait-Ui {
@@ -48,10 +52,21 @@ BeforeAll {
         $script:messages = [Collections.Generic.List[string]]::new()
         $app.Notify = { param($Text) $script:messages.Add($Text) }
         $app.Confirm = { param($Text) $true }
+        # Jamais la vraie tâche planifiée du compte qui lance les tests.
+        $script:schedule = [pscustomobject]@{ Active = $false; Time = $null; AtLogOn = $false; NextRun = $null }
+        $app.GetSchedule = { $script:schedule }
+        $app.SetSchedule = { param($Time, $AtLogOn) $script:schedule = [pscustomobject]@{ Active = [bool]($Time -or $AtLogOn); Time = $Time; AtLogOn = $AtLogOn; NextRun = $null } }
+        $app.Schedule = $null
         foreach ($v in 'ui', 'app', 'runspace', 'shared', 'timer') { Set-Variable $v (Get-Variable $v -ValueOnly) -Scope Script }
         # Les gestionnaires appellent ces fonctions par leur nom : elles doivent rester visibles après cette fonction.
         foreach ($f in Get-ChildItem function: | Where-Object { $_.ScriptBlock.File -like '*\ui\App.ps1' }) { Set-Item "function:script:$($f.Name)" $f.ScriptBlock }
+        # Le dossier de travail peut avoir une vraie sauvegarde à côté.
+        $app.Root = "$base\disque\RelicBox-application"
+        $app.FindBackup = { param($Folder) Find-RBBackupFolder $Folder -Drive @() }
+        $app.Nearby = $null
         $script:DataPath = "$base\data-$Name"; $script:summarize = $summarize
+        $ui.SourcePath.Text = ''
+        Show-Page 'PageHome'
     }
     Import-Module (Join-Path $repo 'src/core/RelicBox.psd1') -Force -Global
     $location = "$base\disque\RelicBox-depot"
@@ -66,13 +81,79 @@ AfterAll {
 Describe 'Compte d''origine' {
     BeforeAll { Open-App 'alice' }
     AfterAll { $timer.Stop(); $runspace.Dispose() }
-    It 'demande la clé, puis la destination' {
-        $ui.SetupText.Text | Should -BeLike '*clé*'
-        Save-Capture '1-premier-lancement'
+    It 'accueille avec deux points de départ' {
+        $ui.HomeStart.Visibility | Should -Be 'Visible'
+        $ui.HomeReady.Visibility | Should -Be 'Collapsed'
+        Save-Capture '01-accueil'
+    }
+    It 'analyse en ouvrant l''assistant, sans donner accès aux étapes suivantes' {
+        Invoke-Click $ui.HomeBackupButton
+        $app.StepId | Should -Be 'items'
+        $ui.Nav.SelectedItem.Tag | Should -Be 'Backup'
+        $app.Rows.Id | Should -Contain '_unclassified:RoamingAppData/Inconnu' -Because "$messages"
+        @($ui.Stepper.ItemsSource | Where-Object Enabled).Id | Should -Be 'items', 'key'
+        $ui.BackButton.Visibility | Should -Be 'Collapsed'
+    }
+    It 'trie tout, et ne pose qu''une question' {
+        $ui.ItemsSummary.Visibility | Should -Be 'Visible'
+        @($ui.AskGroups.ItemsSource).Id | Should -Be 'private'
+        @($ui.KeepGroups.ItemsSource).Id | Should -Be 'settings', 'windows'
+        @($ui.SkipGroups.ItemsSource).Id | Should -Be 'skipped'
+        $ui.AskGroups.ItemsSource[0].State | Should -BeFalse
+        $group = $ui.AskGroups.ItemsSource[0]
+        $group.State = $true
+        ($app.Rows | Where-Object Id -EQ 'dotfiles:.ssh/cle').IsSelected | Should -BeTrue
+        $ui.AskGroups.ItemsSource[0] | Should -Be $group
+        $group.State | Should -BeTrue
+        (Get-RBConfig $DataPath).private | Should -BeTrue
+        $ui.KeepGroups.ItemsSource | ForEach-Object CanToggle | Should -Not -Contain $true
+        # Un choix fait dans le détail se voit dans le résumé.
+        ($app.Rows | Where-Object Id -EQ 'dotfiles:.gitconfig').IsSelected = $false; Update-Groups
+        $ui.KeepGroups.ItemsSource[0].State | Should -BeNullOrEmpty
+        Invoke-Click $ui.ResetButton
+        ($app.Rows | Where-Object Id -EQ 'dotfiles:.ssh/cle').IsSelected | Should -BeFalse
+        (Get-RBConfig $DataPath).private | Should -BeFalse
+        $ui.ResetButton.Visibility | Should -Be 'Collapsed'
+        Save-Capture '02-tri'
+        Open-Group $ui.SkipGroups.ItemsSource[0]
+        $ui.ItemsDetail.Visibility | Should -Be 'Visible'
+        @($ui.Items.ItemsSource).Id | Should -Be '_unclassified:RoamingAppData/Inconnu'
+        Select-Category '*'
+    }
+    It 'garde un choix contraire au tri après une nouvelle analyse' {
+        $row = $app.Rows | Where-Object Id -EQ 'dotfiles:.gitconfig'
+        $row.Suggested = $false; $row.IsSelected = $false; $row.IsSelected = $true
+        (Get-RBConfig $DataPath).include | Should -Contain 'dotfiles:.gitconfig'
+        $row.Suggested = $true; Save-Selection
+        (Get-RBConfig $DataPath).include | Should -Not -Contain 'dotfiles:.gitconfig'
+    }
+    It 'garde la sélection, puis demande la clé' {
+        $secret = $app.Rows | Where-Object Id -EQ 'dotfiles:.ssh/cle'
+        $secret.IsSelected | Should -BeFalse
+        Select-Category 'private'
+        @($ui.Items.ItemsSource).Id | Should -Contain 'dotfiles:.ssh/cle'
+        Select-Category '*'
+        $secret.IsSelected = $true
+        ($app.Rows | Where-Object Id -EQ '_unclassified:RoamingAppData/Inconnu').IsSelected = $true
+        Save-Capture '02-elements'
+        Invoke-Click $ui.NextButton
+        (Get-RBConfig $DataPath).include | Should -Contain 'dotfiles:.ssh/cle'
+        (Get-RBConfig $DataPath).sorted | Should -BeTrue
+        $app.StepId | Should -Be 'key'
+        $ui.NextButton.Content | Should -Be (Get-RBText 'ui.key.create')
+        Save-Capture '03-cle'
+    }
+    It 'filtre par catégorie et par recherche' {
+        Show-Step 'items'
+        Select-Category 'settings'
+        @($ui.Items.ItemsSource).Group | Select-Object -Unique | Should -Be 'settings'
+        $ui.Search.Text = 'gitconf'
+        @($ui.Items.ItemsSource) | Should -HaveCount 1
+        $ui.Search.Text = ''; Select-Category '*'
     }
     It 'n''accepte la clé que si elle est recollée' {
         $k = New-KeyWindow $key
-        Save-Capture '2-cle' $k.Window 600 340
+        Save-Capture '03-cle-fenetre' $k.Window 600 340
         $k.NextButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
         $k.KeyBox.Text | Should -BeNullOrEmpty
         $click = { $k.ConfirmButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent)) }
@@ -83,77 +164,200 @@ Describe 'Compte d''origine' {
         $k.State.Confirmed | Should -BeTrue
         Save-RBConfig $DataPath @{ recipient = Get-RBRecipient $key }
         $app.Identity = $key
-        Update-Setup
+        Show-Step 'key'
+        Invoke-Click $ui.NextButton
+        $app.StepId | Should -Be 'destination'
     }
-    It 'relie la destination' {
-        Show-Page 'PageDestination'
+    It 'propose les disques, et choisit d''avance le plus sûr' {
+        Set-Content "$base\disques.txt" 'x'
+        Show-Step 'destination'; Wait-Ui
+        $external, $internal = $ui.Places.ItemsSource
+        $external.IsSelected | Should -BeTrue
+        $ui.FolderPath.Text | Should -Be "$base\externe"
+        $ui.FolderPanel.Visibility | Should -Be 'Collapsed'
+        $ui.NextButton.IsEnabled | Should -BeTrue
+        Save-Capture '04-disques'
+        $internal.IsSelected = $true
+        $external.IsSelected | Should -BeFalse
+        $ui.FolderPath.Text | Should -Be "$base\interne"
+        $ui.DestDrive.IsChecked = $true
+        $internal.IsSelected | Should -BeFalse
+        $external.IsSelected = $true
+        $ui.DestDrive.IsChecked | Should -BeFalse
+        # Revenir à l'étape garde le choix.
+        $internal.IsSelected = $true
+        Show-Step 'destination'; Wait-Ui
+        $ui.Places.ItemsSource[1].IsSelected | Should -BeTrue
+        Remove-Item "$base\disques.txt"
+        $app.BestPlace = $null; $ui.FolderPath.Text = ''; $ui.DestFolder.IsChecked = $true
+        Show-Step 'destination'; Wait-Ui
+        $ui.PlacesCard.Visibility | Should -Be 'Collapsed'
+    }
+    It 'relie la destination, puis propose la sauvegarde automatique' {
+        $ui.NextButton.IsEnabled | Should -BeFalse
+        $ui.DestDrive.IsChecked = $true
+        $ui.NextButton.Content | Should -Be (Get-RBText 'ui.dest.drive')
+        $ui.DestFolder.IsChecked = $true
         $ui.FolderPath.Text = "$base\disque"
-        Invoke-Click $ui.FolderUse
-        (Get-RBConfig $DataPath).destination | Should -Be $location
-        $ui.SetupCard.Visibility | Should -Be 'Collapsed'
-        Save-Capture '3-destination'
+        $ui.NextButton.IsEnabled | Should -BeTrue
+        Save-Capture '04-destination'
+        Invoke-Click $ui.NextButton
+        (Get-RBConfig $DataPath).destination | Should -Be $location -Because "$messages"
+        $app.StepId | Should -Be 'auto'
+        $ui.Daily.IsChecked | Should -BeTrue
+        $schedule.Active | Should -BeFalse
+        Save-Capture '05-automatique'
     }
-    It 'analyse, garde la sélection et sauvegarde' {
-        Show-Page 'PageBackup'
-        Invoke-Click $ui.AnalyzeButton
-        $app.Rows.Id | Should -Contain '_unclassified:RoamingAppData/Inconnu' -Because "$messages"
-        $secret = $app.Rows | Where-Object Id -EQ 'dotfiles:.ssh/cle'
-        $secret.IsSelected | Should -BeFalse
-        $secret.IsSelected = $true
-        ($app.Rows | Where-Object Id -EQ '_unclassified:RoamingAppData/Inconnu').IsSelected = $true
-        Save-Capture '4-sauvegarde'
-        Invoke-Click $ui.BackupButton
-        $messages[-1] | Should -BeLike 'Sauvegarde terminée*'
-        (Get-RBConfig $DataPath).include | Should -Contain 'dotfiles:.ssh/cle'
+    It 'refuse une heure invalide, puis active la planification' {
+        $ui.DailyTime.Text = '25:00'
+        Invoke-Click $ui.NextButton
+        $messages[-1] | Should -Be (Get-RBText 'ui.schedule.badTime')
+        $app.StepId | Should -Be 'auto'
+        $ui.DailyTime.Text = '18:30'
+        Invoke-Click $ui.NextButton
+        $schedule.Time | Should -Be '18:30'
+        $app.StepId | Should -Be 'backup'
+        Save-Capture '06-recapitulatif'
     }
-    It 'filtre par catégorie et par recherche' {
-        $ui.Categories.SelectedItem = $ui.Categories.ItemsSource | Where-Object Value -EQ 'config'
-        @($ui.Items.ItemsSource).Category | Select-Object -Unique | Should -Be 'config'
-        $ui.Search.Text = 'gitconf'
-        @($ui.Items.ItemsSource) | Should -HaveCount 1
+    It 'modifie un seul réglage depuis le récapitulatif, puis y revient' {
+        Show-Step 'auto' 'backup'
+        $ui.Stepper.Visibility | Should -Be 'Collapsed'
+        $ui.AtLogOn.IsChecked = $true
+        Invoke-Click $ui.NextButton
+        $schedule.AtLogOn | Should -BeTrue
+        $app.StepId | Should -Be 'backup'
+        $ui.Stepper.Visibility | Should -Be 'Visible'
     }
-    It 'affiche les autres pages' {
-        foreach ($p in 'PageSchedule', 'PageModules', 'PageLog') { Show-Page $p; Wait-Ui; Save-Capture "5-$p" }
+    It 'sauvegarde et propose de préparer un autre compte' {
+        $before = $messages.Count
+        Invoke-Click $ui.NextButton
+        $messages | Should -HaveCount $before
+        $ui.StepHint.Text | Should -BeLike 'Sauvegarde terminée*'
+        $ui.PortableCard.Visibility | Should -Be 'Visible'
+        Save-Capture '07-sauvegarde-faite'
+        Invoke-Click $ui.NextButton
+        $ui.PageHome.Visibility | Should -Be 'Visible'
+        $ui.HomeReady.Visibility | Should -Be 'Visible'
+        $ui.HomeTitle.Text | Should -Be (Get-RBText 'ui.home.saved')
+        Save-Capture '08-accueil-configure'
+    }
+    It 'va droit au récapitulatif quand tout est déjà réglé' {
+        Invoke-Click $ui.HomeReview
+        Invoke-Click $ui.NextButton
+        $app.StepId | Should -Be 'backup'
+    }
+    It 'sauvegarde depuis l''accueil et ajoute les nouveautés utiles' {
+        $app.Rows = @()
+        Set-Content "$base\alice\.vimrc" 'x=1'
+        Show-Page 'PageHome'
+        Invoke-Click $ui.HomeNow
+        $app.NewItems | Should -Be 1 -Because "$messages"
+        $ui.HomeNews.Visibility | Should -Be 'Visible'
+        $ui.HomeNewsText.Text | Should -Be (Get-RBText 'ui.home.added' 1)
+        Save-Capture '09-accueil-nouveautes'
+        Invoke-Click $ui.HomeNewsButton
+        @($ui.Items.ItemsSource).Id | Should -Contain 'dotfiles:.vimrc'
+        Remove-Item "$base\alice\.vimrc"
+        $app.Rows = @(); $app.NewItems = 0
+    }
+    It 'garde la valeur des petits champs visible pendant la saisie' {
+        foreach ($box in $ui.KeepDaily, $ui.KeepWeekly, $ui.KeepMonthly, $ui.DailyTime) {
+            $null = $box.ApplyTemplate()
+            $button = $box.Template.FindName('DeleteButton', $box)
+            $button | Should -Not -BeNullOrEmpty
+            $focus = [Windows.Input.KeyboardFocusChangedEventArgs]::new([Windows.Input.Keyboard]::PrimaryDevice, 0, $null, $box)
+            $focus.RoutedEvent = [Windows.Input.Keyboard]::GotKeyboardFocusEvent
+            $box.RaiseEvent($focus)
+            # Valeur locale : elle l'emporte sur le déclencheur du thème, qui affiche le bouton.
+            $button.ReadLocalValue([Windows.UIElement]::VisibilityProperty) | Should -Be 'Collapsed'
+        }
+    }
+    It 'affiche les réglages et leurs pages' {
+        $ui.Nav.SelectedItem = $ui.Nav.Items | Where-Object Tag -EQ 'Settings'
+        Wait-Ui; Save-Capture '10-reglages'
+        Show-Step 'destination' 'PageSettings'; Wait-Ui
+        $ui.NextButton.Content | Should -Be (Get-RBText 'ui.finish')
+        Save-Capture '11-modifier-destination'
+        Invoke-Click $ui.BackButton
+        $ui.PageSettings.Visibility | Should -Be 'Visible'
+        Invoke-Click $ui.ModulesButton; Save-Capture '12-modules'
         @($ui.ModuleList.ItemsSource).Count | Should -BeGreaterThan 10
+        Invoke-Click $ui.ModulesBack
+        Invoke-Click $ui.LogButton; Save-Capture '13-journal'
         $ui.LogText.Text | Should -BeLike '*backup*'
         $ui.LogText.Text | Should -Not -Match 'AGE-SECRET'
-        $messages | Should -HaveCount 2
+        Invoke-Click $ui.LogBack
+        $ui.PageSettings.Visibility | Should -Be 'Visible'
     }
 }
 
 Describe 'Nouveau compte' {
     BeforeAll { Open-App 'bob' }
     AfterAll { $timer.Stop(); $runspace.Dispose() }
+    It 'trouve la sauvegarde placée à côté de RelicBox' {
+        $ui.HomeRestoreText.Text | Should -BeLike "*$base\disque*"
+        $ui.SourcePath.Text | Should -Be "$base\disque"
+        Save-Capture '20-nouveau-compte'
+        Invoke-Click $ui.HomeRestoreButton
+        $app.StepId | Should -Be 'source'
+    }
     It 'refuse une mauvaise clé avec un message clair' {
-        Show-Page 'PageRestore'
-        $ui.SourcePath.Text = "$base\disque"
         $ui.SourceKey.Password = New-RBRecoveryKey
-        Invoke-Click $ui.OpenButton
+        Invoke-Click $ui.NextButton
         $messages[-1] | Should -BeLike '*n''ouvre pas*'
+        $app.StepId | Should -Be 'source'
     }
     It 'ouvre, simule sans modifier, puis restaure' {
         $ui.SourceKey.Password = $key
-        Invoke-Click $ui.OpenButton
-        @($ui.Snapshots.ItemsSource) | Should -HaveCount 1
-        $ui.RestoreButton.IsEnabled | Should -BeFalse
-        Invoke-Click $ui.LoadButton
-        $ui.RestoreItems.ItemsSource.Id | Should -Contain 'dotfiles:.ssh/cle' -Because "$messages"
-        Invoke-Click $ui.PlanButton
+        Save-Capture '21-emplacement'
+        Invoke-Click $ui.NextButton
+        $app.StepId | Should -Be 'date' -Because "$messages"
+        @($ui.Snapshots.ItemsSource) | Should -HaveCount 2
+        Save-Capture '22-date'
+        Invoke-Click $ui.NextButton
+        $app.RestoreRows.Id | Should -Contain 'dotfiles:.ssh/cle' -Because "$messages"
+        @($ui.ChooseGroups.ItemsSource).Id | Should -Be 'settings', 'windows', 'private'
+        $ui.ChooseGroups.ItemsSource | ForEach-Object State | Should -Not -Contain $false
+        Save-Capture '23-elements'
+        Invoke-Click $ui.NextButton
+        $app.StepId | Should -Be 'review'
         "$base\bob\.gitconfig" | Should -Not -Exist
-        $ui.RestoreButton.IsEnabled | Should -BeTrue
-        Save-Capture '6-simulation'
-        $ui.RestoreItems.ItemsSource[0].IsSelected = $false
-        $ui.RestoreButton.IsEnabled | Should -BeFalse
-        $ui.RestoreItems.ItemsSource[0].IsSelected = $true
-        Invoke-Click $ui.PlanButton
-        Invoke-Click $ui.RestoreButton
-        Wait-Ui
-        $messages[-1] | Should -BeLike 'Restauration terminée*0 échecs*'
-        Save-Capture '7-rapport'
+        $changes = $app.PlanChanges
+        Save-Capture '24-verification'
+        # Revenir changer le choix refait la simulation.
+        Invoke-Click $ui.BackButton
+        $app.StepId | Should -Be 'choose'
+        # Même en regardant un seul groupe, la simulation porte sur tous les éléments cochés.
+        $group = $ui.ChooseGroups.ItemsSource[0]
+        $group.State = $false
+        $group.State | Should -BeFalse
+        Show-RestoreItems 'private'
+        @($ui.RestoreItems.ItemsSource) | Should -HaveCount 1
+        Invoke-Click $ui.NextButton
+        $app.PlanChanges | Should -Be ($changes - @($app.RestoreRows | Where-Object Group -EQ 'settings').Count)
+        Invoke-Click $ui.BackButton
+        $group.State = $true
+        Invoke-Click $ui.NextButton
+        $before = $messages.Count
+        Invoke-Click $ui.NextButton
+        $app.StepId | Should -Be 'result' -Because "$messages"
+        $messages | Should -HaveCount $before
+        $ui.StepHint.Text | Should -BeLike 'Restauration terminée*0 échecs*'
+        Save-Capture '25-resultat'
         Get-Content "$base\bob\.gitconfig" | Should -Be 'alice'
         Get-Content "$base\bob\AppData\Roaming\Inconnu\a" | Should -Be 'x'
         Get-Content "$base\bob\.ssh\cle" | Should -Be 'privee'
         (Get-Item "$registry\bob\Environment").GetValue('EDITOR') | Should -Be 'code'
+    }
+    It 'enchaîne sur la sauvegarde du nouveau compte, avec la même clé et la même destination' {
+        $ui.ProtectCard.Visibility | Should -Be 'Visible'
+        Invoke-Click $ui.ProtectButton
+        Invoke-Click $ui.NextButton
+        $app.StepId | Should -Be 'destination'
+        $ui.FolderPath.Text | Should -Be "$base\disque"
+        $app.Identity | Should -Be $key
+        $ui.Nav.SelectedItem = $ui.Nav.Items | Where-Object Tag -EQ 'Restore'
+        $app.StepId | Should -Be 'source'
     }
 }
 

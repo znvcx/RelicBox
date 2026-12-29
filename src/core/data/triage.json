@@ -1,0 +1,17 @@
+{
+  "windowsPackages": ["Microsoft.AppInstaller", "Microsoft.Edge", "Microsoft.EdgeWebView2Runtime", "Microsoft.365Copilot", "Microsoft.Copilot", "Microsoft.Outlook", "Microsoft.Teams", "Microsoft.OneDrive", "manual/*/Microsoft Copilot"],
+  "windowsStoreApps": [
+    "Clipchamp.Clipchamp_*", "Microsoft.BingNews_*", "Microsoft.BingWeather_*", "Microsoft.BingSearch_*", "Microsoft.Copilot_*", "Microsoft.GamingApp_*", "Microsoft.GetHelp_*",
+    "Microsoft.MicrosoftOfficeHub_*", "Microsoft.MicrosoftSolitaireCollection_*", "Microsoft.MicrosoftStickyNotes_*", "Microsoft.OutlookForWindows_*",
+    "Microsoft.Paint_*", "Microsoft.PowerAutomateDesktop_*", "Microsoft.ScreenSketch_*", "Microsoft.Todos_*", "Microsoft.Windows.Photos_*",
+    "Microsoft.WindowsAlarms_*", "Microsoft.WindowsCalculator_*", "Microsoft.WindowsCamera_*", "Microsoft.WindowsFeedbackHub_*",
+    "Microsoft.WindowsNotepad_*", "Microsoft.WindowsSoundRecorder_*", "Microsoft.WindowsStore_*", "Microsoft.WindowsTerminal_*",
+    "Microsoft.XboxGamingOverlay_*", "Microsoft.YourPhone_*", "Microsoft.ZuneMusic_*", "MSTeams_*"
+  ],
+  "windowsFeatures": [
+    "MediaPlayback", "WindowsMediaPlayer", "MSRDC-Infrastructure", "NetFx4-AdvSrvs", "Printing-*", "SearchEngine-Client-Package",
+    "SmbDirect", "WCF-Services45", "WCF-TCP-PortSharing45", "WorkFolders-Client"
+  ],
+  "components": "\\bRuntime\\b|\\bService$|\\bComponents?$|\\badd-?on\\b|Compatibility Fix|FontInstaller$",
+  "selfCreatedStartup": "Update|AutoLaunch"
+}

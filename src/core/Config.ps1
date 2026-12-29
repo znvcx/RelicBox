@@ -10,6 +10,8 @@ function Get-RBConfig {
     @{
         recipient = $config['recipient']; destination = $config['destination']; retention = $retention
         include = @($config['include'] | Where-Object { $_ }); exclude = @($config['exclude'] | Where-Object { $_ })
+        # sorted : le tri automatique a été validé, les sauvegardes automatiques le suivent. private : garder aussi les éléments sensibles.
+        sorted = [bool]$config['sorted']; private = [bool]$config['private']
     }
 }
 

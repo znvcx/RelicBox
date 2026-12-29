@@ -199,3 +199,92 @@ Describe 'Catalogue de modules' {
         @($after | Where-Object { $_ -notin $before }) | Should -BeNullOrEmpty
     }
 }
+
+Describe 'Tri automatique' {
+    BeforeAll {
+        $hkcu = "HKCU:\Software\RelicBoxTests-$([guid]::NewGuid().ToString('N'))"
+        $count = New-Item "$hkcu\Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\Count" -Force
+        # Noms décalés de 13 lettres, comme le fait Windows.
+        $write = {
+            param($Name, $Days)
+            $data = [byte[]]::new(72); [BitConverter]::GetBytes([datetime]::Now.AddDays(-$Days).ToFileTime()).CopyTo($data, 60)
+            $null = New-ItemProperty -LiteralPath $count.PSPath -Name $Name -Value $data -PropertyType Binary
+        }
+        & $write 'P:\Ivrhk.yax' 300; & $write 'P:\Erprag.yax' 10; & $write 'P:\Nhgb.yax' 300
+        $context = [pscustomobject]@{ Hkcu = $hkcu }
+        $item = { param($Id, $Name, $Category = 'software', $Default = $true, $Sensitive = $false, $Size = 0)
+            $module = $Id.Split(':')[0]; @{ id = $Id; module = $(if ($module -ne '_unclassified') { $module }); category = $Category; name = $Name; defaultSelected = $Default; sensitive = $Sensitive; sizeBytes = $Size } }
+        $items = @(
+            & $item 'winget:A.Vieux' 'Vieux 2.1.0 (x64)'; & $item 'winget:A.Recent' 'Recent'; & $item 'winget:A.Auto' 'Auto'; & $item 'winget:A.Muet' 'Muet'
+            & $item 'winget:Microsoft.Edge' 'Microsoft Edge'; & $item 'winget:Microsoft.VCRedist' 'VC' -Default $false
+            & $item 'winget:manual/Machine/Steam App 12' 'Un jeu'; & $item 'winget:manual/Machine/x' 'Truc Service'; & $item 'winget:manual/Machine/y' 'Studio'
+            & $item 'msstore:Microsoft.Paint_8wekyb3d8bbwe' 'Paint'; & $item 'startup:run/Auto' 'Auto' 'system'; & $item 'startup:run/u' 'Machin Update' 'system'
+            & $item 'appdata:a' 'Secret' 'appdata' $false $true; & $item 'appdata:b' 'VLC' 'appdata'
+            & $item '_unclassified:RoamingAppData/Recent' 'Recent' 'unclassified' $false; & $item '_unclassified:LocalAppData/Recent' 'Recent' 'unclassified' $false $false 200MB
+            & $item '_unclassified:RoamingAppData/Oublie' 'Oublie' 'unclassified' $false; & $item '_unclassified:RoamingAppData/Jeton' 'Recent jeton' 'unclassified' $false $true
+            foreach ($d in 10, 200) { (& $item "_unclassified:RoamingAppData/Projet$d" "Projet$d" 'unclassified' $false) + @{ details = @{ modified = [datetime]::Now.AddDays(-$d).ToString('yyyy-MM-dd') } } }
+        )
+        $triage = Get-RBTriage $items $context
+    }
+    AfterAll { if ($hkcu -like 'HKCU:\Software\RelicBoxTests-*') { Remove-Item $hkcu -Recurse } }
+    It 'classe <Id> dans <Group>' -ForEach @(
+        @{ Id = 'winget:A.Vieux'; Group = 'software'; Keep = $true }
+        @{ Id = 'winget:A.Recent'; Group = 'software'; Keep = $true }
+        @{ Id = 'winget:A.Auto'; Group = 'software'; Keep = $true }
+        @{ Id = 'winget:A.Muet'; Group = 'software'; Keep = $true }
+        @{ Id = 'winget:Microsoft.Edge'; Group = 'skipped'; Keep = $false }
+        @{ Id = 'winget:Microsoft.VCRedist'; Group = 'skipped'; Keep = $false }
+        @{ Id = 'winget:manual/Machine/Steam App 12'; Group = 'skipped'; Keep = $false }
+        @{ Id = 'winget:manual/Machine/x'; Group = 'skipped'; Keep = $false }
+        @{ Id = 'winget:manual/Machine/y'; Group = 'software'; Keep = $true }
+        @{ Id = 'msstore:Microsoft.Paint_8wekyb3d8bbwe'; Group = 'skipped'; Keep = $false }
+        @{ Id = 'startup:run/Auto'; Group = 'windows'; Keep = $true }
+        @{ Id = 'startup:run/u'; Group = 'skipped'; Keep = $false }
+        @{ Id = 'appdata:a'; Group = 'private'; Keep = $false }
+        @{ Id = 'appdata:b'; Group = 'settings'; Keep = $true }
+        @{ Id = '_unclassified:RoamingAppData/Recent'; Group = 'settings'; Keep = $true }
+        @{ Id = '_unclassified:LocalAppData/Recent'; Group = 'skipped'; Keep = $false }
+        @{ Id = '_unclassified:RoamingAppData/Oublie'; Group = 'skipped'; Keep = $false }
+        @{ Id = '_unclassified:RoamingAppData/Projet10'; Group = 'settings'; Keep = $true }
+        @{ Id = '_unclassified:RoamingAppData/Projet200'; Group = 'skipped'; Keep = $false }
+        @{ Id = '_unclassified:RoamingAppData/Jeton'; Group = 'private'; Keep = $false }
+    ) {
+        $triage[$Id].Group | Should -Be $Group
+        $triage[$Id].Keep | Should -Be $Keep
+    }
+    It 'donne une raison à tout élément laissé de côté' {
+        $triage.Values | Where-Object { $_.Group -in 'skipped' -and -not $_.Reason } | Should -BeNullOrEmpty
+    }
+    It 'repère un secret dans un dossier inconnu' {
+        $null = New-Item "$TestDrive\sain\a.json", "$TestDrive\texte\sous\a.json", "$TestDrive\nom\credentials.json" -Force
+        Set-Content "$TestDrive\sain\a.json" '{"theme":"dark"}'; Set-Content "$TestDrive\texte\sous\a.json" '{"password":"abcdefgh"}'
+        Test-RBSecretFolder "$TestDrive\sain" | Should -BeFalse
+        Test-RBSecretFolder "$TestDrive\texte" | Should -BeTrue
+        Test-RBSecretFolder "$TestDrive\nom" | Should -BeTrue
+    }
+    It 'fonctionne sans historique Windows ni élément' {
+        (Get-RBTriage @() ([pscustomobject]@{ Hkcu = "$hkcu\absent" })).Count | Should -Be 0
+    }
+}
+
+Describe 'Disques' {
+    It 'range les endroits du plus sûr au moins sûr' {
+        InModuleScope RelicBox {
+            Mock Get-RBLocalDrive {
+                foreach ($d in @("$env:SystemDrive\", 'Fixed', 900GB), @('Q:\', 'Fixed', 100GB), @('R:\', 'Fixed', 500GB), @('U:\', 'Removable', 30GB), @('V:\', 'Removable', 1GB)) {
+                    [pscustomobject]@{ Name = $d[0]; DriveType = $d[1]; AvailableFreeSpace = [long]$d[2]; VolumeLabel = '' }
+                }
+            }
+            Mock Get-Partition { foreach ($p in @($env:SystemDrive[0], 0), @('Q', 0), @('R', 1)) { [pscustomobject]@{ DriveLetter = $p[0]; DiskNumber = $p[1] } } }
+            $places = @(Get-RBPlace)
+            $places.Kind | Should -Be 'removable', 'otherDisk', 'sameDisk', 'system'
+            $places[1].Path | Should -Be 'R:\RelicBox'
+            $places[3].Path | Should -Be "$env:SystemDrive\Sauvegardes"
+        }
+    }
+    It 'retrouve une sauvegarde dans les emplacements habituels' {
+        $null = New-Item "$TestDrive\disque\RelicBox\RelicBox-depot\config" -ItemType File -Force
+        Find-RBBackupFolder -Folder "$TestDrive\rien" -Drive "$TestDrive\disque" | Should -Be "$TestDrive\disque\RelicBox"
+        Find-RBBackupFolder -Folder "$TestDrive\rien" -Drive @() | Should -BeNullOrEmpty
+    }
+}
