@@ -1,6 +1,22 @@
 # RelicBox
 
-Outil de sauvegarde et de restauration de la configuration d'un PC Windows 11 : logiciels, réglages et fichiers de configuration. L'outil trie lui-même ce qui mérite d'être gardé, le sauvegarde chiffré, puis le remet en place sur un nouveau PC ou un nouveau compte Windows.
+**Changez de PC sans rien perdre de vos habitudes.** RelicBox retrouve vos logiciels, leurs réglages et vos préférences Windows 11, les sauvegarde chiffrés, puis les remet en place sur un nouveau PC ou un nouveau compte.
+
+![Le tri automatique : ce que vous retrouverez, la seule question posée et ce qui est laissé de côté](docs/tri.webp)
+
+*Captures faites avec un compte inventé.*
+
+## Ce qu'il fait
+
+- **Il trie à votre place.** RelicBox garde l'utile, laisse le reste de côté et vous dit pourquoi. Une seule question : garder aussi vos mots de passe et vos clés, ou non.
+- **Il pense à ce qu'on oublie.** Logiciels, réglages d'applications, navigateurs, éditeurs de code, terminal, polices, imprimantes, Wi-Fi, raccourcis, tâches planifiées : seize modules, et vous pouvez écrire le vôtre.
+- **Vos données restent à vous.** La sauvegarde est chiffrée, et la clé de récupération reste entre vos mains. La sauvegarde va sur un disque, un dossier réseau ou Google Drive.
+- **Il travaille tout seul ensuite.** Sauvegarde chaque jour ou à l'ouverture de session. Les nouveautés utiles sont ajoutées et signalées.
+- **Il ne restaure jamais à l'aveugle.** Vous voyez d'abord ce qui va changer. Tout ce qui est remplacé est copié avant, chiffré lui aussi.
+
+| La liste complète, pour choisir en détail | Le disque le plus sûr, proposé d'avance |
+| --- | --- |
+| ![La liste des éléments, par catégorie, avec les éléments sensibles signalés](docs/elements.webp) | ![Le choix de la destination, avec un disque externe conseillé](docs/destination.webp) |
 
 > **État : version de test.** Toutes les fonctions prévues sont écrites et testées automatiquement, mais la restauration n'a pas encore été essayée sur un vrai compte neuf. Gardez une autre sauvegarde.
 
