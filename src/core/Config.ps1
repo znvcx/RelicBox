@@ -3,7 +3,7 @@
 function Get-RBConfig {
     param([Parameter(Mandatory)][string]$DataPath)
     $file = Join-Path $DataPath 'config.json'
-    $config = if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable } else { @{} }
+    $config = if (Test-Path -LiteralPath $file) { (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable) ?? @{} } else { @{} }
     # include et exclude : identifiants « module:clé », « * » accepté. Ils l'emportent sur la case par défaut.
     $retention = @{ daily = 7; weekly = 4; monthly = 6 }
     if ($config['retention']) { foreach ($key in @($retention.Keys)) { if ($null -ne $config.retention[$key] -and $config.retention[$key] -ge 0) { $retention[$key] = [int]$config.retention[$key] } } }
@@ -24,10 +24,10 @@ function Save-RBConfig {
 function Test-RBSelected {
     <# Un choix exact l'emporte sur un motif ; à précision égale, l'exclusion gagne. #>
     param([Parameter(Mandatory)][string]$Id, [Parameter(Mandatory)][bool]$Default, [Parameter(Mandatory)][hashtable]$Config)
-    if ($Config.exclude -contains $Id) { return $false }
-    if ($Config.include -contains $Id) { return $true }
-    if ($Config.exclude | Where-Object { $Id -like $_ }) { return $false }
-    if ($Config.include | Where-Object { $Id -like $_ }) { return $true }
+    if ($Config['exclude'] -contains $Id) { return $false }
+    if ($Config['include'] -contains $Id) { return $true }
+    if ($Config['exclude'] | Where-Object { $Id -like $_ }) { return $false }
+    if ($Config['include'] | Where-Object { $Id -like $_ }) { return $true }
     $Default
 }
 

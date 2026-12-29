@@ -118,10 +118,13 @@ function Resolve-RBSelection {
     param([Parameter(Mandatory)][hashtable]$Config, [Parameter(Mandatory)][object[]]$Module, [Parameter(Mandatory)][string]$ProfileId, [Parameter(Mandatory)]$Context)
     $items = (New-RBInventory -Module $Module -ProfileId $ProfileId -Context $Context).items
     $triage = Get-RBTriage $items $Context
-    $chosen = @{ $true = [Collections.Generic.List[string]]::new([string[]]$Config.include); $false = [Collections.Generic.List[string]]::new([string[]]$Config.exclude) }
+    $chosen = @{
+        $true  = [Collections.Generic.List[string]]::new([string[]]@($Config['include'] | Where-Object { $_ }))
+        $false = [Collections.Generic.List[string]]::new([string[]]@($Config['exclude'] | Where-Object { $_ }))
+    }
     foreach ($i in $items) {
         $t = $triage[$i.id]
-        $chosen[(Test-RBSelected $i.id ($t.Keep -or ($t.Group -eq 'private' -and $Config.private)) $Config)].Add($i.id)
+        $chosen[(Test-RBSelected $i.id ($t.Keep -or ($t.Group -eq 'private' -and $Config['private'])) $Config)].Add($i.id)
     }
     $result = $Config.Clone()
     $result.include = @($chosen[$true] | Select-Object -Unique); $result.exclude = @($chosen[$false] | Select-Object -Unique)

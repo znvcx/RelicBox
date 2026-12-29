@@ -178,6 +178,16 @@ Describe 'Configuration' {
         $cfg.retention.monthly | Should -Be 6
     }
 
+    It 'retourne les valeurs par défaut si config.json est vide' {
+        $dir = "$TestDrive\config-vide"
+        $null = New-Item -ItemType Directory -Path $dir -Force
+        Set-Content -LiteralPath (Join-Path $dir 'config.json') -Value '' -Encoding utf8NoBOM
+        $cfg = Get-RBConfig $dir
+        $cfg.retention.daily | Should -Be 7
+        $cfg.include | Should -BeNullOrEmpty
+        $cfg.exclude | Should -BeNullOrEmpty
+    }
+
     It 'applique la priorité exact > motif et exclusion > inclusion pour <Label>' -ForEach @(
         @{ Label = 'défaut vrai sans règle'; Id = 'dotfiles:.gitconfig'; Default = $true; Include = @(); Exclude = @(); Expected = $true }
         @{ Label = 'défaut faux sans règle'; Id = 'dotfiles:.ssh/id'; Default = $false; Include = @(); Exclude = @(); Expected = $false }
@@ -278,6 +288,12 @@ Describe 'Tri automatique' {
     }
     It 'fonctionne sans historique Windows ni élément' {
         (Get-RBTriage @() ([pscustomobject]@{ Hkcu = "$hkcu\absent" })).Count | Should -Be 0
+    }
+    It 'résout la sélection même si include ou exclude sont absents de la configuration' {
+        $m = New-TestModule 'triage-sel' 'function Detect { param($Context) New-RBItem -Key a -Name a -DefaultSelected $true }'
+        $res = Resolve-RBSelection -Config @{} -Module $m -ProfileId ([guid]::NewGuid().ToString()) -Context (New-RBContext -Roots @{ UserProfile = "$TestDrive\u"; RoamingAppData = "$TestDrive\r"; LocalAppData = "$TestDrive\l" })
+        $res.include | Should -Contain 'triage-sel:a'
+        $res.exclude | Should -BeNullOrEmpty
     }
 }
 
