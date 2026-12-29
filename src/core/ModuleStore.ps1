@@ -1,4 +1,4 @@
-# Modules ajoutés par l'utilisateur : modèle, installation, catalogue. Copie portable de RelicBox.
+﻿# Modules ajoutés par l'utilisateur : modèle, installation, catalogue. Copie portable de RelicBox.
 
 $script:CatalogUrl = 'https://raw.githubusercontent.com/znvcx/RelicBox/main/catalog/catalog.json'
 
@@ -72,9 +72,15 @@ function Save-RBCatalogModule {
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Entry)
     $folder = Join-Path ([IO.Path]::GetTempPath()) "relicbox-$([guid]::NewGuid())"
     $null = New-Item -ItemType Directory -Path $folder
-    $zip = Join-Path $folder 'module.zip'
-    Invoke-WebRequest -Uri $Entry.url -OutFile $zip -TimeoutSec 60
-    Expand-RBCatalogModule $zip $Entry.sha256 $folder
+    try {
+        $zip = Join-Path $folder 'module.zip'
+        Invoke-WebRequest -Uri $Entry.url -OutFile $zip -TimeoutSec 60
+        Expand-RBCatalogModule $zip $Entry.sha256 $folder
+    }
+    catch {
+        if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Ignore }
+        throw
+    }
 }
 
 function Expand-RBCatalogModule {

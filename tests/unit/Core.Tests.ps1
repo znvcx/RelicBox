@@ -178,3 +178,13 @@ Describe 'Configuration' {
         $cfg.retention.monthly | Should -Be 6
     }
 }
+
+Describe 'Catalogue de modules' {
+    It 'nettoie le dossier temporaire si le téléchargement ou la vérification échoue' {
+        $before = @(Get-ChildItem ([IO.Path]::GetTempPath()) -Filter 'relicbox-*' -Directory).FullName
+        Mock -ModuleName RelicBox Invoke-WebRequest { Set-Content -LiteralPath $OutFile -Value 'pas-un-zip' }
+        { Save-RBCatalogModule @{ url = 'https://example.invalid/m.zip'; sha256 = ('0' * 64) } } | Should -Throw '*empreinte*'
+        $after = @(Get-ChildItem ([IO.Path]::GetTempPath()) -Filter 'relicbox-*' -Directory).FullName
+        @($after | Where-Object { $_ -notin $before }) | Should -BeNullOrEmpty
+    }
+}
