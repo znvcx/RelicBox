@@ -4,5 +4,6 @@
     "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "GraphiteDawnCache",
     "ShaderCache", "CacheStorage", "ScriptCache", "blob_storage", "Crashpad", "CrashDumps", "Crash Reports",
     "logs", "log", "Temp", "tmp", "__pycache__"
-  ]
+  ],
+  "files": ["*.log", "*.tmp"]
 }

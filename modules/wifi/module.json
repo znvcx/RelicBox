@@ -18,8 +18,8 @@
   "defaultSelected": false,
   "admin": {
     "detect": "never",
-    "collect": "always",
-    "restore": "always"
+    "collect": "sometimes",
+    "restore": "sometimes"
   },
   "secrets": "always",
   "operations": [

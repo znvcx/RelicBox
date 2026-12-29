@@ -23,7 +23,6 @@
   },
   "secrets": "never",
   "operations": [
-    "package.install",
     "manual"
   ]
 }

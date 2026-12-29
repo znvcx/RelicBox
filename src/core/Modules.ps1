@@ -44,6 +44,29 @@ function New-RBContext {
     }
 }
 
+function Invoke-RBModuleFunction {
+    <# Exécute une fonction d'un module dans une portée isolée. Renvoie Output, Warnings et Error (textes expurgés), sans jamais lever d'erreur. #>
+    param([Parameter(Mandatory)]$Module, [Parameter(Mandatory)][ValidateSet('Detect', 'Collect', 'Restore', 'Verify')][string]$Function, [hashtable]$Arguments = @{})
+    $output = [Collections.Generic.List[object]]::new()
+    $failure = $null
+    try {
+        $scope = New-Module -Name "RelicBox.Module.$($Module.Id)" -ArgumentList $Module.Entry -ScriptBlock {
+            param($Entry)
+            $ErrorActionPreference = 'Stop'
+            . $Entry
+            Export-ModuleMember
+        }
+        # Au fil de l'eau : si le module échoue en route, ce qu'il a déjà renvoyé est conservé.
+        & $scope { param($Function, $Arguments) & $Function @Arguments } $Function $Arguments 3>&1 | ForEach-Object { $output.Add($_) }
+    }
+    catch { $failure = Protect-RBText $_.Exception.Message }
+    [pscustomobject]@{
+        Output   = @($output | Where-Object { $_ -isnot [Management.Automation.WarningRecord] })
+        Warnings = @($output | Where-Object { $_ -is [Management.Automation.WarningRecord] } | ForEach-Object { Protect-RBText $_.Message })
+        Error    = $failure
+    }
+}
+
 function Invoke-RBDetect {
     <# Exécute Detect dans une portée isolée. Une erreur ne touche que le module concerné. #>
     param([Parameter(Mandatory)]$Module, [Parameter(Mandatory)]$Context)
@@ -66,28 +89,10 @@ function Invoke-RBDetect {
         $result.Messages = @(Get-RBText 'module.unavailable' ($missing -join ', '))
         return $result
     }
-    $output = [Collections.Generic.List[object]]::new()
-    try {
-        $scope = New-Module -Name "RelicBox.Module.$($Module.Id)" -ArgumentList $Module.Entry -ScriptBlock {
-            param($Entry)
-            $ErrorActionPreference = 'Stop'
-            . $Entry
-            Export-ModuleMember
-        }
-        # Au fil de l'eau : si le module échoue en route, ce qu'il a déjà trouvé est conservé.
-        & $scope { param($Context) Detect -Context $Context } $Context 3>&1 | ForEach-Object { $output.Add($_) }
-    }
-    catch {
-        $result.Status = 'failed'
-        $result.Messages += Protect-RBText $_.Exception.Message
-    }
-    foreach ($entry in $output) {
-        if ($entry -is [Management.Automation.WarningRecord]) {
-            if ($result.Status -eq 'ok') { $result.Status = 'partial' }
-            $result.Messages += Protect-RBText $entry.Message
-        }
-        elseif ($entry.PSTypeNames -contains 'RelicBox.Item') { $result.Items += $entry }
-        elseif ($entry.PSTypeNames -contains 'RelicBox.Claim') { $result.Claims += $entry }
-    }
+    $run = Invoke-RBModuleFunction $Module 'Detect' @{ Context = $Context }
+    if ($run.Error) { $result.Status = 'failed' } elseif ($run.Warnings) { $result.Status = 'partial' }
+    $result.Messages = @($run.Warnings) + @($run.Error | Where-Object { $_ })
+    $result.Items = @($run.Output | Where-Object { $_.PSTypeNames -contains 'RelicBox.Item' })
+    $result.Claims = @($run.Output | Where-Object { $_.PSTypeNames -contains 'RelicBox.Claim' })
     $result
 }

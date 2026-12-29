@@ -13,7 +13,7 @@ function Get-RBText {
     param([Parameter(Mandatory, Position = 0)][string]$Key, [Parameter(ValueFromRemainingArguments)][object[]]$Values)
     $text = $script:Texts[$Key]
     if (-not $text) { return $Key }
-    if ($Values) { return $text -f $Values }
+    if ($null -ne $Values) { return $text -f $Values }
     $text
 }
 

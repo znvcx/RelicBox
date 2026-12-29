@@ -3,7 +3,7 @@
 $script:SecretNamePattern = '(?i)(pass(word|wd|phrase)?|secret|token|credential|api_?key|access_?key|private_?key|(^|_)(key|pat|pwd|auth)$|connection_?string|_dsn$)'
 $script:SecretTextPattern = @(
     '-----BEGIN [A-Z ]*PRIVATE KEY'
-    'AGE-SECRET-KEY-1[0-9A-Z]+'
+    'AGE-SECRET-KEY-(PQ-)?1[0-9A-Z]+'
     '\bgh[pousr]_[A-Za-z0-9]{20,}'
     '\bgithub_pat_\w{20,}'
     '\bglpat-[\w-]{15,}'

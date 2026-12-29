@@ -33,3 +33,32 @@ function Detect {
             -Description (Get-RBLocalized @{ fr = 'Liste seulement : à refaire à la main.'; en = 'List only: to be redone by hand.' }) -Details $associations
     }
 }
+
+function Collect {
+    param($Context, $Items)
+    $settings = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'settings.json') -Raw | ConvertFrom-Json -AsHashtable
+    foreach ($item in $Items) {
+        if ($item.Key -eq 'file-associations') { New-RBCollected $item.Key @(New-RBDataEntry $item.Details); continue }
+        $setting = $settings | Where-Object key -EQ $item.Key
+        New-RBCollected $item.Key @(foreach ($source in $setting.registry) { New-RBRegistryEntry $Context $source.key -Name $source.values })
+    }
+}
+
+function Restore {
+    param($Context, $Phase, $Items, $Operation)
+    foreach ($item in $Items) {
+        Get-RBStandardOperations $Context $item
+        foreach ($entry in $item.entries | Where-Object type -EQ 'data') {
+            # AppX… : applications livrées avec Windows, déjà choisies par défaut sur un compte neuf.
+            $chosen = @($entry.value.Keys | Where-Object { $entry.value[$_] -notlike 'AppX*' } | Sort-Object)
+            if (-not $chosen) { continue }
+            $list = ($chosen | ForEach-Object { "$_ → $($entry.value[$_])" }) -join ', '
+            New-RBOperation manual $item ((Get-RBLocalized @{ fr = 'Choisir les applications par défaut dans Paramètres : {0}'; en = 'Choose default apps in Settings: {0}' }) -f $list)
+        }
+    }
+}
+
+function Verify {
+    param($Context, $Items)
+    Restore -Context $Context -Phase Plan -Items $Items | ConvertTo-RBVerification
+}

@@ -123,7 +123,7 @@ Describe 'shortcuts, terminal et fonts' {
 
 Describe 'winget' {
     BeforeAll {
-        $table = @(
+        $global:wingetTable = @(
             "   - `r   \ `rNom              ID                     Version Disponible Source"
             '--------------------------------------------------------------------'
             'Mon Éditeur      Exemple.Editeur        1.2     1.3        winget'
@@ -132,14 +132,27 @@ Describe 'winget' {
             'Météo            MSIX\Microsoft.Meteo   1'
         )
         # Fonction globale : elle remplace winget.exe pour le module.
-        Set-Item function:global:winget -Value { $table }.GetNewClosure()
+        Set-Item function:global:winget -Value { $global:LASTEXITCODE = 0; $global:wingetTable }
+        Set-Item function:global:Start-Sleep -Value {}  # pas d'attente réelle entre deux essais
     }
-    AfterAll { Remove-Item function:global:winget }
+    AfterAll { Remove-Item function:global:winget, function:global:Start-Sleep }
     It 'lit le tableau en français et sépare ce qui se réinstalle à la main' {
         $items = (Invoke-Module 'winget').Items
         $items.Key | Should -Be 'Exemple.Editeur', 'Microsoft.VCRedist.x64', 'manual/User/Maison'
         $items[0].Details.version | Should -Be '1.2'
         $items[1].DefaultSelected | Should -BeFalse
+    }
+    It 'réessaie quand winget échoue, puis réussit' {
+        $global:calls = 0
+        Set-Item function:global:winget -Value { $global:calls++; if ($global:calls -lt 2) { $global:LASTEXITCODE = -1978335231 } else { $global:LASTEXITCODE = 0; $global:wingetTable } }
+        (Invoke-Module 'winget').Items.Count | Should -Be 3
+    }
+    It 'n''en déduit jamais que rien n''est installé' {
+        Set-Item function:global:winget -Value { $global:LASTEXITCODE = -1978335231 }
+        $item = @{ id = 'winget:A.B'; name = 'A'; entries = @(@{ type = 'data'; value = @{ source = 'winget'; packageId = 'A.B' } }) }
+        $run = Invoke-RBModuleFunction $modules['winget'] 'Restore' @{ Context = (New-RBContext -Roots $roots); Phase = 'Plan'; Items = @($item) }
+        $run.Output | Should -BeNullOrEmpty
+        $run.Error | Should -BeLike '*indisponible*'
     }
 }
 

@@ -89,3 +89,39 @@ function Detect {
         if (Test-Path -LiteralPath $path) { New-RBClaim -Path $path }
     }
 }
+
+function Collect {
+    param($Context, $Items)
+    foreach ($item in $Items) {
+        $entry = if ($item.Path) { New-RBPathEntry $Context $item.Path } else { New-RBDataEntry $item.Details }
+        New-RBCollected $item.Key @($entry)
+    }
+}
+
+function Restore {
+    param($Context, $Phase, $Items, $Operation)
+    $catalog = Read-Json (Join-Path $PSScriptRoot 'browsers.json')
+    foreach ($item in $Items) {
+        $browserId, $profileId, $part = ($item.id -replace '^browsers:') -split '/', 3
+        $entry = $item.entries[0]
+        if ($entry.type -eq 'data') {
+            $store = ($catalog.chromium | Where-Object id -EQ $browserId)?['store']
+            $names = $entry.value.extensions | ForEach-Object { if ($store) { "$($_.name) ($store$($_.id))" } else { $_.name } }
+            New-RBOperation manual $item ((Get-RBLocalized @{ fr = '{0} — à réinstaller : {1}'; en = '{0} — reinstall: {1}' }) -f $item.name, ($names -join ', '))
+        }
+        elseif ($part -eq 'bookmarks' -and $browserId -ne 'firefox') { Get-RBStandardOperations $Context $item }
+        else {
+            # Écraser ces fichiers dans un profil neuf l'abîmerait : ils sont déposés à part.
+            $name = ConvertTo-RBArchiveName $entry.path
+            if (-not $Context.ArchiveFiles.ContainsKey($name)) { continue }
+            $target = "{LocalAppData}/RelicBox/a-importer/$browserId/$profileId/$(Split-Path $entry.path -Leaf)"
+            New-RBFileOperation $Context $item $name $target
+            New-RBOperation manual $item ((Get-RBLocalized @{ fr = '{0} : fichier à reprendre à la main dans {1}'; en = '{0}: file to import by hand from {1}' }) -f $item.name, $target)
+        }
+    }
+}
+
+function Verify {
+    param($Context, $Items)
+    Restore -Context $Context -Phase Plan -Items $Items | ConvertTo-RBVerification
+}

@@ -32,3 +32,44 @@ function Detect {
         }
     }
 }
+
+function Collect {
+    param($Context, $Items)
+    foreach ($item in $Items) {
+        $entry = if ($item.Path) { New-RBPathEntry $Context $item.Path } else { New-RBDataEntry $item.Details }
+        New-RBCollected $item.Key @($entry)
+    }
+}
+
+function Restore {
+    param($Context, $Phase, $Items, $Operation)
+    if ($Phase -eq 'Apply') {
+        $command = Get-Command $Operation.Data.command -CommandType Application -ErrorAction Ignore | Select-Object -First 1
+        if (-not $command) {
+            throw ((Get-RBLocalized @{ fr = "Commande « {0} » introuvable : installez d'abord l'éditeur."; en = 'Command "{0}" not found: install the editor first.' }) -f $Operation.Data.command)
+        }
+        $null = & $command.Source --install-extension $Operation.Data.extension
+        if ($LASTEXITCODE -ne 0) { throw "$($Operation.Data.command) : code $LASTEXITCODE" }
+        return
+    }
+    $editors = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'editors.json') -Raw | ConvertFrom-Json -AsHashtable
+    foreach ($item in $Items) {
+        Get-RBStandardOperations $Context $item
+        foreach ($entry in $item.entries | Where-Object type -EQ 'data') {
+            $id = ($item.id -replace '^vscode:') -replace '/.*$'
+            $editor = $editors | Where-Object id -EQ $id
+            $list = Join-Path $Context.Roots.UserProfile "$($editor.home)\extensions\extensions.json"
+            $installed = if (Test-Path -LiteralPath $list) { Get-Content -LiteralPath $list -Raw | ConvertFrom-Json -AsHashtable | ForEach-Object { $_.identifier.id } }
+            foreach ($extension in $entry.value.extensions) {
+                if ($extension.id -notmatch '^[\w-]+\.[\w.-]+$') { continue }
+                New-RBOperation module.action $item "$($editor.name) : $($extension.id)" -Data @{ command = $editor.command; extension = $extension.id } `
+                    -State $(if ($extension.id -in $installed) { 'same' } else { 'create' })
+            }
+        }
+    }
+}
+
+function Verify {
+    param($Context, $Items)
+    Restore -Context $Context -Phase Plan -Items $Items | ConvertTo-RBVerification
+}

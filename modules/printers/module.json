@@ -23,7 +23,6 @@
   },
   "secrets": "never",
   "operations": [
-    "module.action",
     "manual"
   ],
   "requires": [

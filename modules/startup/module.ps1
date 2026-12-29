@@ -19,3 +19,22 @@ function Detect {
         }
     }
 }
+
+function Collect {
+    param($Context, $Items)
+    foreach ($item in $Items) {
+        $entries = if ($item.Path) { New-RBPathEntry $Context $item.Path }
+        else { New-RBRegistryEntry $Context 'Software\Microsoft\Windows\CurrentVersion\Run' -Name ([WildcardPattern]::Escape($item.Name)) }
+        New-RBCollected $item.Key @($entries)
+    }
+}
+
+function Restore {
+    param($Context, $Phase, $Items, $Operation)
+    foreach ($item in $Items) { Get-RBStandardOperations $Context $item }
+}
+
+function Verify {
+    param($Context, $Items)
+    Restore -Context $Context -Phase Plan -Items $Items | ConvertTo-RBVerification
+}

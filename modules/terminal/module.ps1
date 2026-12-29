@@ -16,3 +16,18 @@ function Detect {
         if (Test-Path -LiteralPath $path) { New-RBItem -Key $key -Name $name -Path $path }
     }
 }
+
+function Collect {
+    param($Context, $Items)
+    foreach ($item in $Items) { New-RBCollected $item.Key @(New-RBPathEntry $Context $item.Path) }
+}
+
+function Restore {
+    param($Context, $Phase, $Items, $Operation)
+    foreach ($item in $Items) { Get-RBStandardOperations $Context $item }
+}
+
+function Verify {
+    param($Context, $Items)
+    Restore -Context $Context -Phase Plan -Items $Items | ConvertTo-RBVerification
+}

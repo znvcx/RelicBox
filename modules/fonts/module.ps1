@@ -10,3 +10,23 @@ function Detect {
         New-RBItem -Key $name -Name $name -Path $path
     }
 }
+
+function Collect {
+    param($Context, $Items)
+    foreach ($item in $Items) {
+        New-RBCollected $item.Key @(
+            New-RBPathEntry $Context $item.Path
+            New-RBRegistryEntry $Context 'Software\Microsoft\Windows NT\CurrentVersion\Fonts' -Name ([WildcardPattern]::Escape($item.Key))
+        )
+    }
+}
+
+function Restore {
+    param($Context, $Phase, $Items, $Operation)
+    foreach ($item in $Items) { Get-RBStandardOperations $Context $item }
+}
+
+function Verify {
+    param($Context, $Items)
+    Restore -Context $Context -Phase Plan -Items $Items | ConvertTo-RBVerification
+}

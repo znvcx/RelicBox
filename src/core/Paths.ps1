@@ -30,13 +30,28 @@ namespace RelicBox {
             }
             return stats;
         }
+
+        public static string[] List(string path, string[] excludedDirectories) {
+            var excluded = new HashSet<string>(excludedDirectories, StringComparer.OrdinalIgnoreCase);
+            var options = new EnumerationOptions {
+                IgnoreInaccessible = true, RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint
+            };
+            var files = new FileSystemEnumerable<string>(path, (ref FileSystemEntry e) => e.ToFullPath(), options) {
+                ShouldIncludePredicate = (ref FileSystemEntry e) => !e.IsDirectory,
+                ShouldRecursePredicate = (ref FileSystemEntry e) => !excluded.Contains(e.FileName.ToString())
+            };
+            var list = new List<string>(files);
+            list.Sort(StringComparer.OrdinalIgnoreCase);
+            return list.ToArray();
+        }
     }
 }
 '@
 }
 
-$script:ExcludedDirectories = [string[]](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'data/exclusions.json') -Raw |
-    ConvertFrom-Json).directories
+$exclusions = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'data/exclusions.json') -Raw | ConvertFrom-Json
+$script:ExcludedDirectories = [string[]]$exclusions.directories
+$script:ExcludedFiles = [string[]]$exclusions.files
 
 function Get-RBRoots {
     <# Racines du compte courant. Bureau et Documents viennent de Windows, car OneDrive peut les déplacer. #>

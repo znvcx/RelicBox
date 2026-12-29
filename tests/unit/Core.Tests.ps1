@@ -71,6 +71,8 @@ Describe 'Secrets' {
     It 'masque un secret dans un message' {
         Protect-RBText 'échec sur https://bob:motdepasse@exemple.org/x' | Should -Not -Match 'motdepasse'
         Protect-RBText 'token=abcdef123456' | Should -Not -Match 'abcdef'
+        Protect-RBText (New-RBRecoveryKey) | Should -Be '[masqué]'
+        Protect-RBText "AGE-SECRET-KEY-1$('Q' * 58)" | Should -Be '[masqué]'
     }
     It 'marque sensible un fichier qui contient un secret, sans empreinte et décoché' {
         $file = "$TestDrive/conf.ini"; Set-Content $file 'password = hunter2hunter2'

@@ -31,8 +31,6 @@ Un module est un dossier contenant `module.json`, un script (`module.ps1`) et se
 
 `Detect` renvoie des objets créés par `New-RBItem`. Un fichier dont le contenu ressemble à un secret est marqué sensible par le cœur, même si le module ne l'a pas prévu. `New-RBClaim` déclare un dossier connu mais volontairement non proposé (cache, jeu), pour qu'il n'aille pas dans « À classer ».
 
-À l'étape 2, seule `Detect` est écrite. Les trois autres fonctions arrivent à l'étape 3.
-
 `Collect` ne copie rien : il décrit des entrées (`file`, `directory`, `registry`, `env`, `data`) et le cœur les enregistre.
 
 `Restore -Phase Plan` renvoie des opérations d'une liste fermée :
@@ -80,19 +78,23 @@ rclone écrit directement dans un dossier dédié. Le dépôt ne doit pas se tro
 
 ### 4.3 Archive ponctuelle
 
-Fichier `<date>.relicbox.age` : un zip chiffré avec age, produit en flux sans zip intermédiaire en clair.
+Fichier `<date>.relicbox.age` : un `tar.gz` chiffré avec age, écrit et relu en flux.
 
 ```text
-manifest.json
 files/UserProfile/.gitconfig
 files/RoamingAppData/...
+manifest.json
 ```
+
+Le cahier des charges prévoyait un zip. Mais un zip ne se lit pas en flux : il aurait fallu l'écrire déchiffré sur le disque pour restaurer.
+
+Toute l'archive est relue et authentifiée avant la moindre modification. Une archive tronquée ou modifiée est refusée. Le fichier porte un nom provisoire jusqu'à ce qu'il soit complet.
 
 ## 5. Clé de récupération
 
 La clé de récupération est conservée **dans un gestionnaire de mots de passe, sous la responsabilité de l'utilisateur**. RelicBox ne l'enregistre pas, ne l'imprime pas et ne peut pas la retrouver.
 
-- C'est une identité age (`AGE-SECRET-KEY-1…`). Elle sert de second mot de passe au dépôt restic et déchiffre les archives : l'utilisateur n'a qu'un secret à garder.
+- C'est une identité age (`AGE-SECRET-KEY-PQ-1…`, résistante aux ordinateurs quantiques, ou `AGE-SECRET-KEY-1…` avec une ancienne version d'age). Elle sert de second mot de passe au dépôt restic et déchiffre les archives : l'utilisateur n'a qu'un secret à garder.
 - Le mot de passe principal du dépôt est aléatoire et stocké dans le Gestionnaire d'identifiants Windows. Il sert aux sauvegardes automatiques.
 - Seule la partie publique de la clé est conservée par RelicBox. Elle suffit pour créer une archive, pas pour l'ouvrir.
 
@@ -117,6 +119,12 @@ La clé est redemandée pour ajouter une destination et pour restaurer depuis un
 
 **Élévation.** Si le nouveau compte est un compte standard, l'élévation se fait sous l'identité d'un *autre* compte, dont `HKCU` et `%USERPROFILE%` sont différents. Le processus élevé n'exécute donc que des opérations sur la machine. Tout ce qui touche au profil reste dans le processus normal.
 
+**Changement de compte.** Dans le registre, les variables d'environnement et les tâches planifiées, les dossiers de l'ancien compte sont remplacés par ceux du nouveau. Le contenu des fichiers n'est pas modifié : un chemin écrit dans un fichier de configuration, ou la cible d'un raccourci, garde l'ancien nom de compte. Le `PATH` est complété, jamais remplacé.
+
+**Annulation.** La copie d'annulation est une archive ordinaire, à restaurer avec la même clé. Elle remet les valeurs remplacées, mais ne supprime pas ce que la restauration a ajouté.
+
+**Droits administrateur.** Une opération qui en demande est classée « à faire à la main » si RelicBox tourne sans eux.
+
 ### Ce qui ne sera pas restauré automatiquement
 
 | Élément | Raison | Traitement |
@@ -125,6 +133,7 @@ La clé est redemandée pour ajouter une destination et pour restaurer depuis un
 | Épinglés de la barre des tâches et du menu Démarrer | Pas d'interface publique pour les réappliquer | Au mieux, sinon liste |
 | Mots de passe et cookies des navigateurs, données DPAPI | Chiffrés pour l'ancien compte | Synchronisation du navigateur |
 | Applications Microsoft Store absentes de winget | Pas d'installation automatisable | Lien vers la fiche |
+| Favoris du compte Google, favoris de Firefox, préférences des navigateurs | Les écraser abîmerait un profil neuf | Déposés dans `{LocalAppData}/RelicBox/a-importer` |
 | Pilotes d'imprimante, licences | Liés au matériel ou à l'éditeur | Liste |
 
 ## 7. Planification

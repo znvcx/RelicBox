@@ -20,3 +20,27 @@ function Detect {
         New-RBItem -Key 'start-pins' -Name (Get-RBLocalized @{ fr = 'Épinglés du menu Démarrer'; en = 'Start menu pins' }) -Path $start
     }
 }
+
+function Collect {
+    param($Context, $Items)
+    foreach ($item in $Items) {
+        # Windows ne permet pas de réappliquer ces épinglés : la liste suffit.
+        $entry = if ($item.Key -eq 'taskbar-pins') { New-RBDataEntry $item.Details } else { New-RBPathEntry $Context $item.Path }
+        New-RBCollected $item.Key @($entry)
+    }
+}
+
+function Restore {
+    param($Context, $Phase, $Items, $Operation)
+    foreach ($item in $Items) {
+        Get-RBStandardOperations $Context $item
+        foreach ($entry in $item.entries | Where-Object type -EQ 'data') {
+            New-RBOperation manual $item ((Get-RBLocalized @{ fr = 'Épingler à la barre des tâches : {0}'; en = 'Pin to the taskbar: {0}' }) -f ($entry.value.pins -join ', '))
+        }
+    }
+}
+
+function Verify {
+    param($Context, $Items)
+    Restore -Context $Context -Phase Plan -Items $Items | ConvertTo-RBVerification
+}

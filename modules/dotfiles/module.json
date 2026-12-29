@@ -23,6 +23,7 @@
   },
   "secrets": "sometimes",
   "operations": [
-    "file.write"
+    "file.write",
+    "manual"
   ]
 }

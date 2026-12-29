@@ -14,3 +14,24 @@ function Detect {
                 packageFamilyName = $p.PackageFamilyName; version = "$($p.Version)" })
     }
 }
+
+function Collect {
+    param($Context, $Items)
+    foreach ($item in $Items) { New-RBCollected $item.Key @(New-RBDataEntry $item.Details) }
+}
+
+function Restore {
+    param($Context, $Phase, $Items, $Operation)
+    $installed = @(Get-AppxPackage | ForEach-Object PackageFamilyName)
+    foreach ($item in $Items) {
+        $family = $item.entries[0].value.packageFamilyName
+        if ($family -in $installed) { continue }
+        $text = Get-RBLocalized @{ fr = 'Installer depuis le Microsoft Store : {0} (ms-windows-store://pdp/?PFN={1})'; en = 'Install from the Microsoft Store: {0} (ms-windows-store://pdp/?PFN={1})' }
+        New-RBOperation manual $item ($text -f $item.name, $family)
+    }
+}
+
+function Verify {
+    param($Context, $Items)
+    Restore -Context $Context -Phase Plan -Items $Items | ConvertTo-RBVerification
+}
