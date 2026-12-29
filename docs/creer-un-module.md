@@ -2,7 +2,7 @@
 
 Un module apprend à RelicBox à sauvegarder et restaurer une famille d'éléments. Le cœur n'est jamais modifié.
 
-1. Dans l'onglet **Modules**, choisissez **Nouveau module…**, ou lancez `./relicbox.ps1 nouveau-module -Nom "Mon application"`.
+1. Dans **Réglages > Modules**, choisissez **Nouveau module…**, ou lancez `./relicbox.ps1 nouveau-module -Nom "Mon application"`.
 2. Le module est créé dans `%LOCALAPPDATA%\RelicBox\modules\<identifiant>` et chargé au prochain passage.
 3. Adaptez `module.json` (décrit par [`module.schema.json`](../schemas/module.schema.json)) et `module.ps1`.
 
