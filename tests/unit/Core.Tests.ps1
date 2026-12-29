@@ -177,6 +177,17 @@ Describe 'Configuration' {
         $cfg.retention.weekly | Should -Be 4
         $cfg.retention.monthly | Should -Be 6
     }
+
+    It 'applique la priorité exact > motif et exclusion > inclusion pour <Label>' -ForEach @(
+        @{ Label = 'défaut vrai sans règle'; Id = 'dotfiles:.gitconfig'; Default = $true; Include = @(); Exclude = @(); Expected = $true }
+        @{ Label = 'défaut faux sans règle'; Id = 'dotfiles:.ssh/id'; Default = $false; Include = @(); Exclude = @(); Expected = $false }
+        @{ Label = 'inclusion par motif'; Id = 'dotfiles:.ssh/id'; Default = $false; Include = @('dotfiles:.ssh/*'); Exclude = @(); Expected = $true }
+        @{ Label = 'exclusion exacte sur inclusion exacte'; Id = 'dotfiles:.gitconfig'; Default = $true; Include = @('dotfiles:.gitconfig'); Exclude = @('dotfiles:.gitconfig'); Expected = $false }
+        @{ Label = 'inclusion exacte sur exclusion par motif'; Id = 'dotfiles:.ssh/config'; Default = $false; Include = @('dotfiles:.ssh/config'); Exclude = @('dotfiles:.ssh/*'); Expected = $true }
+        @{ Label = 'exclusion par motif sur inclusion par motif'; Id = 'dotfiles:.ssh/id'; Default = $true; Include = @('dotfiles:.ssh/*'); Exclude = @('dotfiles:*'); Expected = $false }
+    ) {
+        Test-RBSelected -Id $Id -Default $Default -Config @{ include = $Include; exclude = $Exclude } | Should -Be $Expected
+    }
 }
 
 Describe 'Catalogue de modules' {
