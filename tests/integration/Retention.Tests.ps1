@@ -1,0 +1,34 @@
+#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
+# Dépôt restic dans TestDrive. Les identifiants de test sont retirés du Gestionnaire d'identifiants à la fin.
+
+BeforeAll { . (Join-Path $PSScriptRoot 'DepotCommun.ps1') }
+AfterAll { if ($location) { [RelicBox.Credentials]::Delete((Get-RBCredentialName $location)) } }
+
+Describe 'Sauvegardes suivantes' {
+    It 'n''ajoute que ce qui change' {
+        Set-File $a '.gitconfig' 'version 2'
+        $second = Invoke-RBRepositoryBackup -DataPath (Get-Data 'alice') -Context $a -Module $modules
+        $second.Added | Should -BeLessThan $first.Bytes
+        $second.Files | Should -Be $first.Files
+    }
+    It 'n''ajoute pas en silence un élément nouveau' {
+        Set-File $a '.bashrc' 'alias x=y'
+        $auto = Invoke-RBRepositoryBackup -DataPath (Get-Data 'alice') -Context $a -Module $modules -Automatic
+        $auto.NewItems | Should -Be 'dotfiles:.bashrc'
+        @($auto.Modules | ForEach-Object { $_.items } | ForEach-Object { $_.id }) | Should -Not -Contain 'dotfiles:.bashrc'
+    }
+    It 'applique la rétention sans laisser d''orphelin, et le dépôt reste sain' {
+        # Trois sauvegardes le même jour : restic garde la dernière, et la plus ancienne tant que les quotas ne sont pas pleins.
+        $kept = @(Get-RBSnapshot $depot)
+        $kept | Should -HaveCount 2
+        $all = @((Invoke-RBRestic $depot 'snapshots', '--json').Output | ConvertFrom-Json)
+        @($all | Where-Object { $_.tags -contains 'kind:files' } | ForEach-Object id | Sort-Object) | Should -Be @($kept.Files | Sort-Object)
+        { Invoke-RBMaintenance $depot (Get-RBProfileId (Get-Data 'alice')) @{ daily = 7; weekly = 4; monthly = 6 } -Full } | Should -Not -Throw
+        (Open-RBSnapshot $depot (Get-RBSnapshot $depot)[0].Id).Files.Count | Should -Be $first.Files
+    }
+    It 'ne touche pas aux sauvegardes d''un autre compte' {
+        Save-RBConfig (Get-Data 'bob') @{ recipient = Get-RBRecipient $key; destination = $location; include = @(); exclude = @() }
+        $null = Invoke-RBRepositoryBackup -DataPath (Get-Data 'bob') -Context (New-Account 'bob') -Module $modules
+        @(Get-RBSnapshot $depot) | Should -HaveCount 3
+    }
+}

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "__ID__",
+  "version": "0.1.0",
+  "dataVersion": 1,
+  "minCoreVersion": "0.1.0",
+  "name": {
+    "fr": "__NAME__",
+    "en": "__NAME__"
+  },
+  "description": {
+    "fr": "À compléter.",
+    "en": "To be completed."
+  },
+  "category": "other",
+  "entry": "module.ps1",
+  "defaultSelected": true,
+  "admin": {
+    "detect": "never",
+    "collect": "never",
+    "restore": "never"
+  },
+  "secrets": "never",
+  "operations": [
+    "file.write",
+    "manual"
+  ],
+  "excludes": []
+}

@@ -125,7 +125,7 @@ function Invoke-RBRestore {
     .OUTPUTS
     Une ligne par opération, avec Result : done, skipped, failed ou manual.
     #>
-    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Plan, [Parameter(Mandatory)]$Archive, [Parameter(Mandatory)][string]$Identity,
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Plan, [Parameter(Mandatory)]$Archive, [string]$Identity,
         [Parameter(Mandatory)][object[]]$Module, [Parameter(Mandatory)]$Context, [scriptblock]$OnProgress)
     $rows = [Collections.Generic.List[object]]::new()
     $record = {
@@ -150,7 +150,7 @@ function Invoke-RBRestore {
     foreach ($operation in $packages) { & $attempt $operation { Install-RBPackage $operation.Data.id } }
     if ($packages) {
         # Les logiciels qui viennent d'être installés ne sont pas encore dans le PATH de ce processus.
-        $env:Path = ([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User'), $env:Path) -join ';'
+        Update-RBPath
     }
 
     $files = @{}
@@ -161,7 +161,7 @@ function Invoke-RBRestore {
     if ($files.Count) {
         $written = [Collections.Generic.HashSet[string]]::new()
         try {
-            Read-RBArchiveStream $Archive.Path $Identity {
+            Read-RBSourceStream $Archive $Identity {
                 param($Name, $Content, $Modified)
                 # Deux éléments peuvent partager un fichier (menu Démarrer et Démarrage). Le flux ne se lit qu'une fois :
                 # les écritures suivantes partent du fichier déjà restauré.

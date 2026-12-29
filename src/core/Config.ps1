@@ -5,7 +5,12 @@ function Get-RBConfig {
     $file = Join-Path $DataPath 'config.json'
     $config = if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable } else { @{} }
     # include et exclude : identifiants « module:clé », « * » accepté. Ils l'emportent sur la case par défaut.
-    @{ recipient = $config['recipient']; include = @($config['include'] | Where-Object { $_ }); exclude = @($config['exclude'] | Where-Object { $_ }) }
+    $retention = @{ daily = 7; weekly = 4; monthly = 6 }
+    if ($config['retention']) { foreach ($key in @($retention.Keys)) { if ($config.retention[$key] -ge 0) { $retention[$key] = [int]$config.retention[$key] } } }
+    @{
+        recipient = $config['recipient']; destination = $config['destination']; retention = $retention
+        include = @($config['include'] | Where-Object { $_ }); exclude = @($config['exclude'] | Where-Object { $_ })
+    }
 }
 
 function Save-RBConfig {

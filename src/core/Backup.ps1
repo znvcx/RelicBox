@@ -36,21 +36,31 @@ function New-RBManifest {
 function New-RBBackup {
     <#
     .SYNOPSIS
-    Sauvegarde les éléments cochés dans une archive chiffrée. Ne modifie aucun réglage.
+    Sauvegarde les éléments cochés dans une archive chiffrée (Path) ou un dépôt (Repository). Ne modifie aucun réglage.
+    .PARAMETER Known
+    Éléments déjà vus. S'il est fourni, un élément nouveau et non choisi explicitement n'est pas sauvegardé, mais renvoyé dans NewItems.
     .OUTPUTS
     Résultat de Write-RBArchive, complété par le nombre d'éléments et l'état de chaque module.
     #>
     param(
         [Parameter(Mandatory)][object[]]$Module, [Parameter(Mandatory)][hashtable]$Config, [Parameter(Mandatory)][string]$ProfileId,
-        [Parameter(Mandatory)][string]$Path, $Context = (New-RBContext), [scriptblock]$OnProgress
+        [string]$Path, $Repository, [string[]]$Known, $Context = (New-RBContext), [scriptblock]$OnProgress
     )
     if (-not $Config.recipient) { throw (Get-RBText 'key.required') }
     $manifest = New-RBManifest $ProfileId $Context
     $files = [Collections.Specialized.OrderedDictionary]::new([StringComparer]::OrdinalIgnoreCase)
+    $detectedIds = @()
+    $newItems = @()
     foreach ($m in $Module) {
-        if ($OnProgress) { & $OnProgress $m.Id }
+        if ($OnProgress) { & $OnProgress $(if ($m.Manifest) { Get-RBLocalized $m.Manifest.name } else { $m.Id }) }
         $detected = Invoke-RBDetect $m $Context
+        $detectedIds += @($detected.Items | ForEach-Object { "$($m.Id):$($_.Key)" })
         $chosen = @($detected.Items | Where-Object { Test-RBSelected "$($m.Id):$($_.Key)" $_.DefaultSelected $Config })
+        if ($Known) {
+            $unseen = @($chosen | Where-Object { "$($m.Id):$($_.Key)" -notin $Known -and "$($m.Id):$($_.Key)" -notin $Config.include })
+            $newItems += @($unseen | ForEach-Object { "$($m.Id):$($_.Key)" })
+            $chosen = @($chosen | Where-Object { $_ -notin $unseen })
+        }
         if (-not $chosen -and $detected.Status -eq 'ok') { continue }
         $report = [ordered]@{
             id = $m.Id; version = $detected.Version; dataVersion = $(if ($m.Manifest) { $m.Manifest.dataVersion } else { 1 })
@@ -80,10 +90,11 @@ function New-RBBackup {
         if ($report.status -ne 'ok') { $manifest.status = 'partial' }
         $manifest.modules += $report
     }
-    if ($OnProgress) { & $OnProgress 'archive' }
-    $result = Write-RBArchive $manifest $files $Config.recipient $Path
+    if ($OnProgress) { & $OnProgress (Get-RBText 'backup.writing') }
+    $result = if ($Repository) { Write-RBSnapshot $manifest $files $Repository } else { Write-RBArchive $manifest $files $Config.recipient $Path }
     $result | Add-Member -NotePropertyMembers @{
         Items = @($manifest.modules | ForEach-Object { $_.items }).Count; Status = $manifest.status; Modules = $manifest.modules
+        Detected = $detectedIds; NewItems = $newItems
     }
     Write-RBLog 'backup' @{ runId = $manifest.runId; status = $manifest.status; items = $result.Items; files = $result.Files; unreadable = $result.Unreadable.Count }
     $result

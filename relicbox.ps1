@@ -10,6 +10,8 @@ cle      : crée la clé de récupération, à garder dans un gestionnaire de mo
 choisir  : coche (-Inclure) ou décoche (-Exclure) des éléments ; -Oublier revient au choix par défaut.
 sauvegarder : enregistre les éléments cochés dans une archive chiffrée (-Sortie : dossier ou fichier).
 verifier    : contrôle une archive.
+automatique : sauvegarde vers la destination configurée dans l'interface, avec notification (tâche planifiée).
+nouveau-module : crée un module à partir du modèle (-Nom, et -Id facultatif).
 restaurer   : montre la simulation, demande confirmation, puis restaure. -Simulation s'arrête après la simulation.
 .EXAMPLE
 ./relicbox.ps1 analyser
@@ -26,12 +28,14 @@ restaurer   : montre la simulation, demande confirmation, puis restaure. -Simula
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Position = 0)][ValidateSet('analyser', 'comparer', 'modules', 'cle', 'choisir', 'sauvegarder', 'verifier', 'restaurer', 'aide')][string]$Commande = 'aide',
+    [Parameter(Position = 0)][ValidateSet('analyser', 'comparer', 'modules', 'cle', 'choisir', 'sauvegarder', 'verifier', 'restaurer', 'automatique', 'nouveau-module', 'aide')][string]$Commande = 'aide',
     [string[]]$Module,
     [string]$Sortie,
     [string]$Reference,
     [string]$Nouveau,
     [string]$Archive,
+    [string]$Nom,
+    [string]$Id,
     [string[]]$Element = '*',
     [string[]]$Inclure = @(),
     [string[]]$Exclure = @(),
@@ -52,7 +56,7 @@ trap {
 
 $dataPath = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'RelicBox'
 $inventoryPath = Join-Path $dataPath 'inventories'
-if ($Commande -in 'sauvegarder', 'verifier', 'restaurer') { Set-RBLogPath (Join-Path $dataPath 'logs') }
+if ($Commande -in 'sauvegarder', 'verifier', 'restaurer', 'automatique') { Set-RBLogPath (Join-Path $dataPath 'logs') }
 
 function Select-Module {
     $all = @(Get-RBModule)
@@ -200,6 +204,16 @@ switch ($Commande) {
         $status = if ($result.Status -eq 'complete') { 'ok' } else { Get-RBText 'status.partial' }
         Get-RBText 'cli.backupDone' $status $result.Items $result.Files (Format-Size (Get-Item -LiteralPath $target).Length)
         $target
+    }
+
+    'automatique' {
+        $outcome = Invoke-RBAutomatic $dataPath
+        if ($outcome) { Show-RBNotification $outcome.Text -Failure:$outcome.Failure; $outcome.Text }
+    }
+
+    'nouveau-module' {
+        if (-not $Id) { $Id = ($Nom.Normalize('FormD') -replace '\p{M}' -replace '[^A-Za-z0-9]+', '-').Trim('-').ToLowerInvariant() }
+        New-RBModuleFromTemplate -Id $Id -Name $Nom
     }
 
     'verifier' {

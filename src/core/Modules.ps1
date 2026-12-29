@@ -2,9 +2,10 @@
 
 function Get-RBModule {
     <# Lit et valide chaque module.json. Un module invalide est renvoyé avec IsValid = $false, sans bloquer les autres. #>
-    param([string]$Path = (Join-Path $script:RepoRoot 'modules'))
+    param([string[]]$Path = @((Join-Path $script:RepoRoot 'modules'), (Get-RBUserModulePath)))
+    $seen = @()
     $schema = Join-Path $script:RepoRoot 'schemas/module.schema.json'
-    foreach ($folder in Get-ChildItem -LiteralPath $Path -Directory | Sort-Object Name) {
+    foreach ($folder in $Path | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ -Directory | Sort-Object Name }) {
         $errors = @()
         $manifest = $null
         $entry = $null
@@ -23,8 +24,10 @@ function Get-RBModule {
             else { $errors += @($schemaErrors | ForEach-Object { $_.Exception.Message }) }
         }
         catch { $errors += $_.Exception.Message }
+        if ($folder.Name -in $seen) { $errors += Get-RBText 'module.exists' $folder.Name }
+        $seen += $folder.Name
         [pscustomobject]@{
-            PSTypeName = 'RelicBox.Module'
+            PSTypeName = 'RelicBox.Module'; IsBuiltIn = $folder.FullName.StartsWith((Join-Path $script:RepoRoot 'modules') + '\', [StringComparison]::OrdinalIgnoreCase)
             Id = $folder.Name; Path = $folder.FullName; Entry = $entry; Manifest = $manifest
             IsValid = $errors.Count -eq 0; Errors = $errors
         }
