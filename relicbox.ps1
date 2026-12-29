@@ -1,4 +1,4 @@
-#requires -Version 7.5
+﻿#requires -Version 7.5
 <#
 .SYNOPSIS
 RelicBox en ligne de commande.
@@ -180,6 +180,8 @@ switch ($Commande) {
         $answer = Read-Secret (Get-RBText 'key.pasteBack')
         if ("$answer".Trim() -cne $key) { throw (Get-RBText 'key.mismatch') }
         $config.recipient = Get-RBRecipient $key
+        # Une nouvelle clé n'ouvre pas l'ancien dépôt : il faudra relier la destination.
+        $config.destination = $null
         Save-RBConfig $dataPath $config
         Get-RBText 'key.confirmed'
     }

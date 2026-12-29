@@ -1,4 +1,6 @@
-# Outils externes (age, restic, rclone) et Gestionnaire d'identifiants Windows.
+﻿# Outils externes (age, restic, rclone) et Gestionnaire d'identifiants Windows.
+
+$script:ToolCache = @{}
 
 function Update-RBPath {
     <# Reprend le PATH actuel de Windows : un outil installé après le démarrage du processus n'y est pas encore. bin/ sert à la copie portable. #>
@@ -10,17 +12,22 @@ function Update-RBPath {
         Join-Path $script:RepoRoot 'bin'
     )
     $env:Path = ($parts | Where-Object { $_ } | Select-Object -Unique) -join ';'
+    $script:ToolCache.Clear()
 }
 
 function Get-RBTool {
     param([Parameter(Mandatory)][string]$Name)
+    if ($script:ToolCache.ContainsKey($Name) -and (Test-Path -LiteralPath $script:ToolCache[$Name] -PathType Leaf)) {
+        return $script:ToolCache[$Name]
+    }
     $command = Get-Command $Name -CommandType Application -ErrorAction Ignore | Select-Object -First 1
-    if ($command) { return $command.Source }
+    if ($command) { $script:ToolCache[$Name] = $command.Source; return $command.Source }
     # Sans droit de créer un lien, winget garde le nom d'origine : restic_0.20.0_windows_amd64.exe.
     $packages = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Microsoft\WinGet\Packages'
     $file = Get-ChildItem -Path $packages -Filter "$Name*" -Directory -ErrorAction Ignore | Get-ChildItem -Recurse -File -Filter '*.exe' |
         Where-Object Name -Match "^$([regex]::Escape($Name))(_.*)?\.exe$" | Sort-Object LastWriteTime | Select-Object -Last 1
     if (-not $file) { throw (Get-RBText 'tool.missing' $Name) }
+    $script:ToolCache[$Name] = $file.FullName
     $file.FullName
 }
 
@@ -73,7 +80,7 @@ function New-RBPassword { [Convert]::ToBase64String([Security.Cryptography.Rando
 
 function Start-RBProcess {
     <# Lance un outil avec ses entrées et sorties redirigées. Les secrets passent par Environment, jamais par la ligne de commande. #>
-    param([Parameter(Mandatory)][string]$Tool, [Parameter(Mandatory)][string[]]$Arguments, [hashtable]$Environment = @{})
+    param([Parameter(Mandatory)][string]$Tool, [string[]]$Arguments = @(), [hashtable]$Environment = @{})
     $info = [Diagnostics.ProcessStartInfo]::new((Get-RBTool $Tool))
     foreach ($a in $Arguments) { $info.ArgumentList.Add($a) }
     foreach ($name in $Environment.Keys) { $info.Environment[$name] = $Environment[$name] }
@@ -85,8 +92,8 @@ function Start-RBProcess {
 }
 
 function Invoke-RBTool {
-    <# Exécute un outil jusqu'au bout. Renvoie ExitCode, Output et Error. #>
-    param([Parameter(Mandatory)][string]$Tool, [Parameter(Mandatory)][string[]]$Arguments, [hashtable]$Environment = @{}, [string]$InputText)
+    <# Exécute un outil jusqu'au bout (ou jusqu'à TimeoutSeconds). Renvoie ExitCode, Output et Error. #>
+    param([Parameter(Mandatory)][string]$Tool, [string[]]$Arguments = @(), [hashtable]$Environment = @{}, [string]$InputText, [int]$TimeoutSeconds = 0)
     $process = Start-RBProcess $Tool $Arguments $Environment
     try {
         $output = $process.StandardOutput.ReadToEndAsync()
@@ -99,8 +106,18 @@ function Invoke-RBTool {
             $process.StandardInput.Close()
         }
         catch [IO.IOException] { Write-Verbose 'Processus terminé avant la fin de son entrée.' }
-        $process.WaitForExit()
+        if ($TimeoutSeconds -gt 0) {
+            if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+                throw (Get-RBText 'tool.timeout' $Tool $TimeoutSeconds)
+            }
+        }
+        else {
+            $process.WaitForExit()
+        }
         [pscustomobject]@{ ExitCode = $process.ExitCode; Output = $output.GetAwaiter().GetResult(); Error = $errors.GetAwaiter().GetResult() }
     }
-    finally { $process.Dispose() }
+    finally {
+        if (-not $process.HasExited) { try { $process.Kill() } catch { Write-Verbose "$_" } }
+        $process.Dispose()
+    }
 }

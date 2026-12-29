@@ -92,6 +92,7 @@
   "cli.signOut": "Fermez puis rouvrez votre session pour que tous les réglages s'appliquent.",
   "cli.choices": "Toujours sauvegardés : {0}\nJamais sauvegardés : {1}",
   "tool.missing": "Outil introuvable : {0}. Relancez RelicBox.cmd pour l'installer.",
+  "tool.timeout": "Délai dépassé ({1} s) pour l'outil : {0}.",
   "repo.noPassword": "Ce compte n'est pas encore relié à cette destination. Reliez-la avec votre clé de récupération.",
   "repo.locked": "La destination est déjà utilisée par une autre sauvegarde. Réessayez plus tard.",
   "repo.failed": "La destination a renvoyé une erreur : {0}",

@@ -236,6 +236,7 @@ function Update-Selection {
 
 function Save-Selection {
     # Seuls les écarts avec le choix par défaut sont notés. Les choix d'éléments absents aujourd'hui sont gardés.
+    if (-not $app.Rows) { return }
     $config = Get-RBConfig $DataPath
     $present = @($app.Rows.Id)
     $config.include = @(@($config.include | Where-Object { $_ -notin $present }) + @($app.Rows | Where-Object { $_.IsSelected -and -not $_.Default } | ForEach-Object Id))
@@ -265,7 +266,7 @@ function Start-Analysis([scriptblock]$Then) {
                 $row.Size = [long]($i['sizeBytes'] ?? 0); $row.SizeText = Format-Size $row.Size
                 if ($i.sensitive) { $row.Badge = Get-RBText 'ui.sensitive' }
                 $row.IsSelected = Test-RBSelected $i.id $i.defaultSelected $config
-                $row.add_PropertyChanged({ if (-not $app.Bulk) { Update-Selection } })
+                $row.add_PropertyChanged({ if (-not $app.Bulk) { Update-Selection; Save-Selection } })
                 $row
             })
         $order = 'config', 'software', 'windows', 'system', 'network', 'browsers', 'appdata', 'other', 'unclassified'
@@ -290,7 +291,7 @@ function Start-Backup([string]$ArchivePath) {
     Start-Work (Get-RBText 'ui.backup.running') {
         param($ArchivePath)
         $extra = $options
-        if ($ArchivePath) { New-RBBackup -Module ($options.Module ?? @(Get-RBModule)) -Config (Get-RBConfig $dataPath) -ProfileId (Get-RBProfileId $dataPath) -Path $ArchivePath -Context ($options.Context ?? (New-RBContext)) -OnProgress $progress }
+        if ($ArchivePath) { New-RBBackup -Module ($options.Module ?? @(Get-RBModule)) -Config (Get-RBConfig $dataPath) -ProfileId (Get-RBProfileId $dataPath) -Path $ArchivePath -Context ($options.Context ?? (New-RBContext)) -OnProgress $progress -Replace }
         else { Invoke-RBRepositoryBackup -DataPath $dataPath -OnProgress $progress @extra }
     } @($ArchivePath) {
         param($Output)
@@ -313,13 +314,13 @@ Add-Click $ui.ExportButton {
     $dialog.FileName = "$([DateTime]::Now.ToString('yyyy-MM-dd_HHmm')).relicbox.age"
     if (-not $dialog.ShowDialog($ui.Window)) { return }
     # La boîte de dialogue a déjà demandé l'accord pour remplacer un fichier existant.
-    if (Test-Path -LiteralPath $dialog.FileName) { Remove-Item -LiteralPath $dialog.FileName }
+    # Le remplacement se fait en fin de Write-RBArchive pour ne rien perdre si la sauvegarde échoue ou est annulée.
     Start-Backup $dialog.FileName
 }
 Add-Click $ui.SetupButton { if (-not (Get-RBConfig $DataPath).recipient) { $null = New-Key } else { Show-Page 'PageDestination' } }
 $ui.Categories.Add_SelectionChanged({ Update-Items })
 $ui.Search.Add_TextChanged({ Update-Items })
-function Set-Rows($Rows, [bool]$Value) { $app.Bulk = $true; foreach ($r in $Rows) { $r.IsSelected = $Value }; $app.Bulk = $false; Update-Selection }
+function Set-Rows($Rows, [bool]$Value) { $app.Bulk = $true; foreach ($r in $Rows) { $r.IsSelected = $Value }; $app.Bulk = $false; Update-Selection; Save-Selection }
 Add-Click $ui.SelectAllButton { Set-Rows $ui.Items.ItemsSource $true }
 Add-Click $ui.SelectNoneButton { Set-Rows $ui.Items.ItemsSource $false }
 
@@ -487,10 +488,11 @@ Add-Click $ui.PlanButton {
 function Start-Restore {
     $ui.RestoreButton.IsEnabled = $false
     Start-Work (Get-RBText 'ui.restore.running') {
-        # Sur un compte neuf, la clé qui vient d'ouvrir la sauvegarde protège aussi la copie d'annulation.
+        # Sur un compte neuf, la clé qui vient d'ouvrir la sauvegarde protège aussi la copie d'annulation et les prochaines sauvegardes.
         $config = Get-RBConfig $dataPath
         $recipient = if ($global:identity) { Get-RBRecipient $global:identity } else { $config.recipient }
         if (-not $recipient) { throw (Get-RBText 'ui.restore.noKey') }
+        if (-not $config.recipient) { $config.recipient = $recipient; Save-RBConfig $dataPath $config }
         $stamp = [DateTime]::Now.ToString('yyyy-MM-dd_HHmmss')
         $modules = $options.Module ?? @(Get-RBModule)
         $undo = New-RBUndoArchive $global:plan $global:context $recipient (Get-RBProfileId $dataPath) (Join-Path $dataPath "undo/$stamp.relicbox.age")
@@ -516,6 +518,7 @@ function Start-Restore {
     } @() {
         param($Output)
         $r = $Output[0]
+        Update-Setup
         $ui.ReportTitle.Text = Get-RBText 'ui.restore.report'
         $ui.Report.Text = $r.Text + "`r`n`r`n" + (Get-RBText 'cli.report' $r.Report)
         $ui.Report.ScrollToHome()

@@ -1,4 +1,4 @@
-# Dépôt restic : dossier local, réseau, clé USB, ou Google Drive par rclone.
+﻿# Dépôt restic : dossier local, réseau, clé USB, ou Google Drive par rclone.
 
 $script:DriveLocation = 'rclone:relicbox-drive:RelicBox'
 
@@ -61,7 +61,7 @@ function Connect-RBDrive {
     $result = Invoke-RBTool rclone 'config', 'encryption', 'set', '--password-command', 'cmd /c echo %RELICBOX_RCLONE%' $setup
     if ($result.ExitCode -ne 0 -or (Get-Content -LiteralPath $file -Raw) -notmatch 'RCLONE_ENCRYPT') { throw (Get-RBText 'drive.encryptionFailed') }
     [RelicBox.Credentials]::Write('RelicBox:rclone', $password)
-    $result = Invoke-RBTool rclone 'config', 'create', 'relicbox-drive', 'drive', 'scope=drive.file' (Get-RBRcloneEnvironment $DataPath)
+    $result = Invoke-RBTool rclone 'config', 'create', 'relicbox-drive', 'drive', 'scope=drive.file' (Get-RBRcloneEnvironment $DataPath) -TimeoutSeconds 180
     if ($result.ExitCode -eq 0) { $result = Invoke-RBTool rclone 'lsd', 'relicbox-drive:', '--max-depth', '1' (Get-RBRcloneEnvironment $DataPath) }
     if ($result.ExitCode -ne 0) { throw (Get-RBText 'drive.failed' (Protect-RBText (($result.Error.Trim() -split "`n")[-1]))) }
     $script:DriveLocation

@@ -1,4 +1,4 @@
-# Archive : tar.gz chiffré par age, écrit et lu en flux. Rien ne passe en clair sur le disque.
+﻿# Archive : tar.gz chiffré par age, écrit et lu en flux. Rien ne passe en clair sur le disque.
 
 Add-Type -AssemblyName System.Formats.Tar
 
@@ -145,10 +145,11 @@ function Write-RBArchive {
         [Parameter(Mandatory)][System.Collections.IDictionary]$Manifest,
         [Parameter(Mandatory)][System.Collections.IDictionary]$Files,
         [Parameter(Mandatory)][string]$Recipient,
-        [Parameter(Mandatory)][string]$Path
+        [Parameter(Mandatory)][string]$Path,
+        [switch]$Replace
     )
     $null = New-Item -ItemType Directory -Path (Split-Path $Path) -Force
-    if (Test-Path -LiteralPath $Path) { throw (Get-RBText 'archive.exists' $Path) }
+    if (-not $Replace -and (Test-Path -LiteralPath $Path)) { throw (Get-RBText 'archive.exists' $Path) }
     $temporary = "$Path.partiel"
     $result = [pscustomobject]@{ Path = $Path; Files = 0; Bytes = [long]0; Unreadable = @() }
     $age = Start-RBProcess age '--encrypt', '--recipient', $Recipient, '--output', $temporary
@@ -185,7 +186,7 @@ function Write-RBArchive {
         $message = $age.StandardError.ReadToEnd()
         $age.WaitForExit()
         if ($age.ExitCode -ne 0) { throw (Get-RBText 'archive.ageFailed' (Protect-RBText $message.Trim())) }
-        Move-Item -LiteralPath $temporary -Destination $Path
+        Move-Item -LiteralPath $temporary -Destination $Path -Force:$Replace
         $done = $true
     }
     finally {

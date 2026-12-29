@@ -31,9 +31,9 @@ function Test-RBSelected {
 
 function New-RBRecoveryKey {
     <# Crée une identité age en mémoire. Elle n'est jamais écrite sur le disque par RelicBox. #>
-    $lines = @(age-keygen 2>$null)
-    $key = $lines | Where-Object { $_ -like 'AGE-SECRET-KEY-*' } | Select-Object -First 1
-    if (-not $key) { throw (Get-RBText 'key.generationFailed') }
+    $result = Invoke-RBTool 'age-keygen' @()
+    $key = ($result.Output -split "`r?`n") | Where-Object { $_ -like 'AGE-SECRET-KEY-*' } | Select-Object -First 1
+    if ($result.ExitCode -ne 0 -or -not $key) { throw (Get-RBText 'key.generationFailed') }
     $key.Trim()
 }
 
@@ -42,7 +42,8 @@ function Get-RBRecipient {
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Identity)
     $clean = $Identity.Trim()
     if ($clean -notmatch '^AGE-SECRET-KEY-(PQ-)?1[0-9A-Z]{40,}$') { throw (Get-RBText 'key.invalid') }
-    $recipient = $clean | age-keygen -y 2>$null
-    if ($LASTEXITCODE -ne 0 -or -not $recipient) { throw (Get-RBText 'key.invalid') }
-    "$recipient".Trim()
+    $result = Invoke-RBTool 'age-keygen' @('-y') -InputText "$clean`n"
+    $recipient = $result.Output.Trim()
+    if ($result.ExitCode -ne 0 -or -not $recipient) { throw (Get-RBText 'key.invalid') }
+    $recipient
 }

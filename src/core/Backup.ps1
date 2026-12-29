@@ -51,7 +51,7 @@ function New-RBBackup {
     #>
     param(
         [Parameter(Mandatory)][object[]]$Module, [Parameter(Mandatory)][hashtable]$Config, [Parameter(Mandatory)][string]$ProfileId,
-        [string]$Path, $Repository, [string[]]$Known, $Context = (New-RBContext), [scriptblock]$OnProgress
+        [string]$Path, $Repository, [string[]]$Known, $Context = (New-RBContext), [scriptblock]$OnProgress, [switch]$Replace
     )
     if (-not $Config.recipient) { throw (Get-RBText 'key.required') }
     $manifest = New-RBManifest $ProfileId $Context
@@ -109,7 +109,7 @@ function New-RBBackup {
         })
     if ($loose) { $manifest.modules += [ordered]@{ id = $script:LooseModule; version = $script:CoreVersion; dataVersion = 1; status = 'ok'; items = $loose } }
     if ($OnProgress) { & $OnProgress (Get-RBText 'backup.writing') }
-    $result = if ($Repository) { Write-RBSnapshot $manifest $files $Repository } else { Write-RBArchive $manifest $files $Config.recipient $Path }
+    $result = if ($Repository) { Write-RBSnapshot $manifest $files $Repository } else { Write-RBArchive $manifest $files $Config.recipient $Path -Replace:$Replace }
     $result | Add-Member -NotePropertyMembers @{
         Items = @($manifest.modules | ForEach-Object { $_.items }).Count; Status = $manifest.status; Modules = $manifest.modules
         Detected = $detectedIds; NewItems = $newItems
