@@ -8,3 +8,4 @@ rclone.conf
 *.key
 .env
 .claude/settings.local.json
+.auto-improve/

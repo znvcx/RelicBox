@@ -1,0 +1,25 @@
+{
+  "name": "RelicBox",
+  "stack": "à préciser",
+  "contextFile": "README.md",
+  "projectRule": "Respecte l'architecture et les conventions existantes du projet, n'ajoute aucune dépendance, garde la langue des textes et des commentaires déjà en place.",
+  "protectedText": ".env*, .github/workflows/",
+  "protectedPaths": [
+    ".env*",
+    ".github/workflows/"
+  ],
+  "protected": [
+    "^\\.env[^/]*",
+    "^\\.github/workflows/"
+  ],
+  "changelog": false,
+  "checks": [],
+  "allowedBash": [
+    "git diff:*",
+    "git status:*",
+    "git log:*",
+    "git ls-files:*",
+    "git grep:*"
+  ],
+  "branch": "main"
+}
