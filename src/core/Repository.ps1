@@ -173,16 +173,11 @@ function Connect-RBRepository {
                 Write-Verbose 'Mot de passe enregistré périmé : un nouveau est créé.'
             }
         }
-        $password = New-RBPassword
-        $null = Invoke-RBRestic $repository 'key', 'add' -InputText "$password`n"
     }
-    else {
-        $password = New-RBPassword
-        $null = Invoke-RBRestic $repository @('init') -Password $password
-        $null = Invoke-RBRestic $repository 'key', 'add' -Password $password -InputText "$Identity`n"
-        # Preuve que la clé de récupération ouvre bien le dépôt, avant d'y confier quoi que ce soit.
-        $null = Invoke-RBRestic $repository 'cat', 'config', '--no-lock'
-    }
+    # La clé de récupération crée le dépôt : même interrompu ici, elle permet de s'y rattacher ensuite.
+    else { $null = Invoke-RBRestic $repository @('init') }
+    $password = New-RBPassword
+    $null = Invoke-RBRestic $repository 'key', 'add' -InputText "$password`n"
     [RelicBox.Credentials]::Write($name, $password)
     $repository.Password = $password
     $repository

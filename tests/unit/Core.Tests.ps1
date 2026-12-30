@@ -587,6 +587,35 @@ function Collect { param(`$Context, `$Items) New-RBCollected a @(New-RBDataEntry
         }
     }
 
+    It 'Connect-RBRepository se rattache avec la clé de récupération après une création interrompue' {
+        $loc = Join-Path $TestDrive 'repo-interrompu'
+        $data = Join-Path $TestDrive 'data-interrompu'
+        $key = New-RBRecoveryKey
+        $credName = InModuleScope RelicBox -Parameters @{ Loc = $loc } { Get-RBCredentialName $Loc }
+        try {
+            InModuleScope RelicBox -Parameters @{ Loc = $loc; Key = $key; Data = $data } {
+                $script:fake = @{ Passwords = @(); Interrupt = $true }
+                Mock Invoke-RBRestic {
+                    param($Repository, $Arguments, $InputText, $Password, $Accept)
+                    $used = if ($Password) { $Password } else { $Repository.Password }
+                    if ($Arguments[0] -eq 'init') { $script:fake.Passwords = @($used) }
+                    elseif (-not $script:fake.Passwords) { return [pscustomobject]@{ ExitCode = 10; Output = ''; Error = '' } }
+                    elseif ($used -notin $script:fake.Passwords) { throw (Get-RBText 'archive.wrongKey') }
+                    elseif ($Arguments -contains 'add') {
+                        if ($script:fake.Interrupt) { throw 'coupure' }
+                        $script:fake.Passwords += $InputText.Trim()
+                    }
+                    [pscustomobject]@{ ExitCode = 0; Output = ''; Error = '' }
+                }
+                { Connect-RBRepository $Loc $Key $Data } | Should -Throw '*coupure*'
+                $script:fake.Interrupt = $false
+                $repository = Connect-RBRepository $Loc $Key $Data
+                $script:fake.Passwords | Should -Be @($Key, $repository.Password)
+            }
+        }
+        finally { [RelicBox.Credentials]::Delete($credName) }
+    }
+
     It 'Save-RBRestoreReport consigne le destinataire de la copie d''annulation sans clé secrète' {
         $dir = Join-Path $TestDrive 'report-undo'
         $key = New-RBRecoveryKey
