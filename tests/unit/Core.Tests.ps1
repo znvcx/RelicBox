@@ -309,6 +309,14 @@ Describe 'Tri automatique' {
         Test-RBSecretFolder "$TestDrive\texte" | Should -BeTrue
         Test-RBSecretFolder "$TestDrive\nom" | Should -BeTrue
     }
+    It 'garde la valeur par défaut d''une clé demandée par son nom vide' {
+        $key = "$hkcu\Defaut"
+        $null = New-Item $key -Force
+        $null = New-ItemProperty -LiteralPath $key -Name '(default)' -Value 'Aero'
+        $entry = New-RBRegistryEntry ([pscustomobject]@{ Hkcu = $hkcu }) 'Defaut' -Name ''
+        $entry.name | Should -Be ''
+        $entry.data | Should -Be 'Aero'
+    }
     It 'fonctionne sans historique Windows ni élément' {
         (Get-RBTriage @() ([pscustomobject]@{ Hkcu = "$hkcu\absent" })).Count | Should -Be 0
     }

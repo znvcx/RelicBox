@@ -83,7 +83,8 @@ function Get-RBRegistryValues {
     if (-not (Test-Path -LiteralPath $Key)) { return $result }
     $item = Get-Item -LiteralPath $Key
     foreach ($valueName in $item.GetValueNames() | Sort-Object) {
-        if ($Name | Where-Object { $valueName -like $_ }) {
+        # .Count : la valeur par défaut est demandée par un nom vide, que « if » prendrait pour une absence.
+        if (@($Name | Where-Object { $valueName -like $_ }).Count) {
             $result[$valueName] = $item.GetValue($valueName, $null, 'DoNotExpandEnvironmentNames')
         }
     }
