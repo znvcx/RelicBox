@@ -53,7 +53,8 @@ La simulation affiche ce plan, et la restauration exécute le même plan. Une op
 - `state: absent` désigne un élément coché auparavant et qui n'existe plus.
 - Un élément qu'aucun module ne connaît a `module: null` et la catégorie `unclassified` (« À classer »). Il est décoché par défaut (`defaultSelected`), mais le tri automatique le garde s'il pèse moins de 100 Mo et appartient à un logiciel installé ou a été modifié depuis moins de 90 jours. Gardé, son dossier est copié tel quel. Si un secret y est repéré, il rejoint les éléments sensibles.
 - La comparaison de deux inventaires donne les éléments ajoutés, supprimés et modifiés. Si un module n'a pas pu finir, ses éléments manquants sont « non vérifiés », pas « supprimés ».
-- Lors d'une sauvegarde automatique, un nouvel élément n'est jamais ajouté en silence : il est signalé et attend un choix.
+- Si le tri a été validé, la sauvegarde automatique le refait, respecte les choix explicites et ajoute les nouveautés retenues. Si des éléments sauvegardés par les modules sont nouveaux par rapport à la liste des éléments déjà vus, la notification en indique le nombre.
+- Sans tri validé, si une liste d'éléments déjà vus est disponible, les nouveaux éléments retenus par défaut ou par un motif d'inclusion sont signalés et attendent un choix. Une inclusion par identifiant exact suffit pour les sauvegarder.
 
 ## 4. Sauvegarde
 
