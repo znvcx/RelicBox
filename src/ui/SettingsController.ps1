@@ -29,7 +29,11 @@ function Install-Reviewed([string]$Folder) {
 
 function Update-Log {
     $files = @(Get-ChildItem -LiteralPath (Join-Path $DataPath 'logs') -Filter '*.jsonl' | Sort-Object Name | Select-Object -Last 7)
-    $lines = @($files | Get-Content -Encoding utf8 | Select-Object -Last 400 | ForEach-Object {
+    $tail = @()
+    for ($i = $files.Count - 1; $i -ge 0 -and $tail.Count -lt 400; $i--) {
+        $tail = @(Get-Content -LiteralPath $files[$i].FullName -Encoding utf8 -Tail (400 - $tail.Count)) + $tail
+    }
+    $lines = @($tail | ForEach-Object {
             try {
                 $entry = $_ | ConvertFrom-Json -AsHashtable
                 $rest = @($entry.Keys | Where-Object { $_ -notin 'time', 'event' -and "$($entry[$_])" } | ForEach-Object { "$_=$($entry[$_])" }) -join '  '
