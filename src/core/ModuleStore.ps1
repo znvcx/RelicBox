@@ -117,7 +117,7 @@ function Save-RBCatalogModule {
     try {
         $zip = Join-Path $folder 'module.zip'
         Invoke-WebRequest -Uri $Entry.url -OutFile $zip -TimeoutSec 60
-        Expand-RBCatalogModule $zip $Entry.sha256 $folder
+        Expand-RBCatalogModule $zip $Entry.sha256 $folder -ExpectedId ([string]$Entry['id']) -ExpectedVersion ([string]$Entry['version'])
     }
     catch {
         if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Ignore }
@@ -126,12 +126,17 @@ function Save-RBCatalogModule {
 }
 
 function Expand-RBCatalogModule {
-    param([Parameter(Mandatory)][string]$Zip, [Parameter(Mandatory)][string]$Sha256, [Parameter(Mandatory)][string]$Folder)
+    param([Parameter(Mandatory)][string]$Zip, [Parameter(Mandatory)][string]$Sha256, [Parameter(Mandatory)][string]$Folder, [string]$ExpectedId, [string]$ExpectedVersion)
     if ((Get-FileHash -LiteralPath $Zip -Algorithm SHA256).Hash -ne $Sha256) { throw (Get-RBText 'module.badHash') }
     $target = Join-Path $Folder 'module'
     [IO.Compression.ZipFile]::ExtractToDirectory($Zip, $target)
-    if (Test-Path -LiteralPath (Join-Path $target 'module.json')) { return $target }
-    (Get-ChildItem -LiteralPath $target -Directory | Select-Object -First 1).FullName
+    $moduleDir = if (Test-Path -LiteralPath (Join-Path $target 'module.json')) { $target } else { (Get-ChildItem -LiteralPath $target -Directory | Select-Object -First 1).FullName }
+    if ($ExpectedId -or $ExpectedVersion) {
+        $manifest = Get-Content -LiteralPath (Join-Path $moduleDir 'module.json') -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable
+        if ($ExpectedId -and $manifest.id -ne $ExpectedId) { throw (Get-RBText 'module.catalogIdMismatch' $ExpectedId $manifest.id) }
+        if ($ExpectedVersion -and $manifest.version -ne $ExpectedVersion) { throw (Get-RBText 'module.catalogVersionMismatch' $ExpectedVersion $manifest.version) }
+    }
+    $moduleDir
 }
 
 function Copy-RBPortable {

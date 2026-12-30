@@ -13,7 +13,7 @@
     "title": "Droits, secrets et données sensibles",
     "scope": "fix",
     "sensitive": true,
-    "focus": "Vérifie les contrôles de droits (IsAdmin/NeedsAdmin, RunLevel Limited des tâches planifiées), la manipulation de la clé de récupération et des mots de passe (Gestionnaire d'identifiants Windows, variables d'environnement, stdin, nettoyage du presse-papiers) et l'absence de fuite de données sensibles dans les journaux, inventaires, erreurs CLI/UI (Protect-RBText)."
+    "focus": "Vérifie les contrôles de droits (IsAdmin/NeedsAdmin, RunLevel Limited des tâches planifiées), la manipulation de la clé de récupération et des mots de passe (Gestionnaire d'identifiants Windows, variables d'environnement, stdin, nettoyage du presse-papiers), l'absence de fuite de données sensibles dans les journaux, inventaires, erreurs CLI/UI (Protect-RBText), et src/core/Telemetry.ps1 : aucun envoi sans accord, champs limités à ceux annoncés (README, fr.json), retrait et reprise après échec, participation.json."
   },
   {
     "id": "secu-dependances",
@@ -56,7 +56,7 @@
     "area": "interface",
     "title": "Évaluation du parcours utilisateur",
     "scope": "report",
-    "focus": "Mets-toi dans la peau d'un vrai utilisateur (débutant et habitué) et parcours de bout en bout les scénarios clés dans le code (RelicBox.cmd, src/ui/Launch.ps1, src/ui/Start.ps1, App.ps1, MainWindow.xaml, KeyWindow.xaml, PromptWindow.xaml et relicbox.ps1) : premier lancement et installation des outils, création et sauvegarde de la clé de récupération, choix des éléments, sauvegarde locale ou Google Drive, simulation et restauration. Repère les impasses, risques de perte de clé/données et frictions d'interface. Pour chaque problème vérifié, consigne le scénario, fichier:ligne, l'impact et la correction recommandée."
+    "focus": "Mets-toi dans la peau d'un vrai utilisateur (débutant et habitué) et parcours de bout en bout les scénarios clés dans le code (RelicBox.cmd, src/ui/Launch.ps1, src/ui/Start.ps1, App.ps1, MainWindow.xaml, KeyWindow.xaml, PromptWindow.xaml et relicbox.ps1) : question de participation au premier lancement, installation des outils, création et sauvegarde de la clé de récupération, choix des éléments, sauvegarde locale ou Google Drive, simulation et restauration. Repère les impasses, risques de perte de clé/données et frictions d'interface. Pour chaque problème vérifié, consigne le scénario, fichier:ligne, l'impact et la correction recommandée."
   },
   {
     "id": "tests",

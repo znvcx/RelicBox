@@ -100,6 +100,22 @@ function New-Key {
     $true
 }
 
+function Use-ExistingKey {
+    <# Permet de réutiliser une clé de récupération existante (ex. après réinstallation ou sur un autre PC). #>
+    $config = Get-RBConfig $DataPath
+    if ($config.recipient -and -not (& $app.Confirm (Get-RBText 'ui.key.replace'))) { return $false }
+    $answer = & $app.AskKey
+    if (-not $answer) { return $false }
+    $clean = $answer.Trim()
+    $recipient = Get-RBRecipient $clean
+    $config.recipient = $recipient
+    Save-RBConfig $DataPath $config
+    $app.Identity = $clean
+    Update-Setup
+    $ui.Status.Text = Get-RBText 'ui.key.existingSaved'
+    $true
+}
+
 function Select-Folder {
     $dialog = [Microsoft.Win32.OpenFolderDialog]::new()
     if ($dialog.ShowDialog($ui.Window)) { $dialog.FolderName }

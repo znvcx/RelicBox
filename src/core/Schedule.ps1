@@ -21,6 +21,16 @@ function Test-RBOlderThan {
     -not $Date -or [DateTime]::UtcNow - [DateTime]::Parse($Date, [cultureinfo]::InvariantCulture, 'AdjustToUniversal, AssumeUniversal') -gt $Age
 }
 
+function Invoke-RBLocked {
+    <# Exécute une opération en exclusivité (sauvegarde ou restauration). Le fichier verrou disparaît avec le processus. #>
+    param([Parameter(Mandatory)][string]$DataPath, [Parameter(Mandatory)][scriptblock]$Action)
+    $null = New-Item -ItemType Directory -Path $DataPath -Force
+    try { $lock = [IO.FileStream]::new((Join-Path $DataPath 'backup.lock'), 'OpenOrCreate', 'ReadWrite', 'None', 1, 'DeleteOnClose') }
+    catch { throw (Get-RBText 'backup.alreadyRunning') }
+    try { & $Action }
+    finally { $lock.Dispose() }
+}
+
 function Invoke-RBRepositoryBackup {
     <#
     .SYNOPSIS
@@ -33,11 +43,7 @@ function Invoke-RBRepositoryBackup {
     $config = Get-RBConfig $DataPath
     if (-not $config.destination) { throw (Get-RBText 'repo.noDestination') }
     if (-not $Repository) { $Repository = New-RBRepository $config.destination $DataPath }
-    $null = New-Item -ItemType Directory -Path $DataPath -Force
-    # Le fichier verrou disparaît avec le processus, même en cas d'arrêt brutal.
-    try { $lock = [IO.FileStream]::new((Join-Path $DataPath 'backup.lock'), 'OpenOrCreate', 'ReadWrite', 'None', 1, 'DeleteOnClose') }
-    catch { throw (Get-RBText 'backup.alreadyRunning') }
-    try {
+    Invoke-RBLocked $DataPath {
         # Un support débranché ne doit pas être recréé ailleurs.
         if ($Repository.Location -notlike 'rclone:*' -and -not (Test-Path -LiteralPath $Repository.Location)) { throw (Get-RBText 'repo.unreachable' $Repository.Location) }
         $state = Get-RBState $DataPath
@@ -51,7 +57,13 @@ function Invoke-RBRepositoryBackup {
         $known = if ($Automatic -and -not $sorted -and $state.known) { [string[]]$state.known }
         $result = New-RBBackup -Module $Module -Config $config -ProfileId $profileId -Repository $Repository -Context $Context -Known $known -OnProgress $OnProgress -Detections $detections
         if ($sorted -and $state.known) { $result.NewItems = @($result.Modules | Where-Object { $_.id -ne $script:LooseModule } | ForEach-Object { $_.items } | ForEach-Object { $_.id } | Where-Object { $_ -notin $state.known }) }
-        if (-not $known) { $state.known = @($result.Detected) }
+        if (-not $known) {
+            $failedModules = @($result.Modules | Where-Object { $_.status -ne 'ok' } | ForEach-Object { $_.id })
+            $kept = if ($failedModules -and $state.known) {
+                @($state.known | Where-Object { ($_ -split ':', 2)[0] -in $failedModules })
+            } else { @() }
+            $state.known = @(@($result.Detected) + $kept | Select-Object -Unique)
+        }
         $state.lastBackup = [DateTime]::UtcNow.ToString('o')
         $state.lastBackupLocation = $Repository.Location
         $state.lastStatus = $result.Status
@@ -61,32 +73,46 @@ function Invoke-RBRepositoryBackup {
         Save-RBState $DataPath $state
         if ($OnProgress) { & $OnProgress (Get-RBText 'backup.maintenance') }
         $full = Test-RBOlderThan $state.lastMaintenance ([timespan]::FromDays(7))
-        Invoke-RBMaintenance $Repository $profileId $config.retention -Full:$full
-        if ($full) { $state.lastMaintenance = [DateTime]::UtcNow.ToString('o'); Save-RBState $DataPath $state }
+        $maintenanceError = $null
+        try {
+            Invoke-RBMaintenance $Repository $profileId $config.retention -Full:$full
+            if ($full) { $state.lastMaintenance = [DateTime]::UtcNow.ToString('o'); Save-RBState $DataPath $state }
+        }
+        catch {
+            $maintenanceError = Protect-RBText $_.Exception.Message
+            Write-RBLog 'backup.maintenanceFailed' @{ message = $maintenanceError }
+        }
+        $result | Add-Member -NotePropertyName MaintenanceError -NotePropertyValue $maintenanceError -Force
         $result
     }
-    finally { $lock.Dispose() }
 }
 
 function Invoke-RBAutomatic {
     <# Point d'entrée de la tâche planifiée. Renvoie le texte à notifier, ou rien si une sauvegarde vient d'avoir lieu. #>
     param([Parameter(Mandatory)][string]$DataPath, [hashtable]$Arguments = @{})
-    $state = Get-RBState $DataPath
-    $destination = (Get-RBConfig $DataPath).destination
-    $sameRepo = -not $state.lastBackupLocation -or $state.lastBackupLocation -eq $destination
-    if ($sameRepo -and -not (Test-RBOlderThan $state.lastBackup ([timespan]::FromHours(1)))) { return }
     try {
+        $state = Get-RBState $DataPath
+        $config = Get-RBConfig $DataPath
+        $destination = $config.destination
+        $sameRepo = -not $state.lastBackupLocation -or $state.lastBackupLocation -eq $destination
+        if ($sameRepo -and -not (Test-RBOlderThan $state.lastBackup ([timespan]::FromHours(1)))) { return }
         $result = Invoke-RBRepositoryBackup -DataPath $DataPath -Automatic @Arguments
         $text = Get-RBText $(if ($result.Status -eq 'complete') { 'auto.done' } else { 'auto.partial' }) $result.Items
-        if ($result.NewItems) { $text += ' ' + (Get-RBText $(if ((Get-RBConfig $DataPath).sorted) { 'auto.addedItems' } else { 'auto.newItems' }) $result.NewItems.Count) }
+        if ($result.NewItems) { $text += ' ' + (Get-RBText $(if ($config.sorted) { 'auto.addedItems' } else { 'auto.newItems' }) $result.NewItems.Count) }
+        if ($result.PSObject.Properties['MaintenanceError'] -and $result.MaintenanceError) { $text += ' ' + (Get-RBText 'auto.maintenanceFailed' $result.MaintenanceError) }
         [pscustomobject]@{ Text = $text; Failure = $false }
     }
     catch {
         $message = Protect-RBText $_.Exception.Message
         Write-RBLog 'backup.failed' @{ message = $message }
-        $state = Get-RBState $DataPath
-        $state.lastError = $message
-        Save-RBState $DataPath $state
+        try {
+            $state = Get-RBState $DataPath
+            $state.lastError = $message
+            Save-RBState $DataPath $state
+        }
+        catch {
+            Write-RBLog 'state.writeFailed' @{ message = (Protect-RBText $_.Exception.Message) }
+        }
         [pscustomobject]@{ Text = (Get-RBText 'auto.failed' $message); Failure = $true }
     }
 }
@@ -169,15 +195,40 @@ function Remove-RBSchedule {
     if (Test-Path -LiteralPath (Get-RBStartupShortcut)) { Remove-Item -LiteralPath (Get-RBStartupShortcut) }
 }
 
+function Get-RBScheduleScriptPath {
+    param([string]$Arguments)
+    if ($Arguments -and $Arguments -match '-File\s+"([^"]+)"') { return $Matches[1] }
+    if ($Arguments -and $Arguments -match '-File\s+(\S+)') { return $Matches[1] }
+    $null
+}
+
 function Get-RBSchedule {
     $task = Get-ScheduledTask -TaskName $script:TaskName -ErrorAction Ignore
-    $schedule = [pscustomobject]@{ Active = $false; Time = $null; AtLogOn = Test-Path -LiteralPath (Get-RBStartupShortcut); NextRun = $null }
+    $shortcutPath = Get-RBStartupShortcut
+    $hasShortcut = Test-Path -LiteralPath $shortcutPath
+    $schedule = [pscustomobject]@{ Active = $false; Time = $null; AtLogOn = $hasShortcut; NextRun = $null; ScriptPath = $null; WrongPath = $false }
     if ($task) {
         foreach ($trigger in $task.Triggers) {
             if ($trigger.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger') { $schedule.AtLogOn = $true }
             elseif ($trigger.StartBoundary) { $schedule.Time = ([datetime]$trigger.StartBoundary).ToString('HH:mm') }
         }
         $schedule.NextRun = ($task | Get-ScheduledTaskInfo -ErrorAction Ignore)?.NextRunTime
+        foreach ($action in $task.Actions) {
+            $path = Get-RBScheduleScriptPath $action.Arguments
+            if ($path) { $schedule.ScriptPath = $path; break }
+        }
+    }
+    if (-not $schedule.ScriptPath -and $hasShortcut) {
+        try {
+            $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
+            $schedule.ScriptPath = Get-RBScheduleScriptPath $shortcut.Arguments
+        }
+        catch { Write-Verbose "$_" }
+    }
+    $expected = [IO.Path]::GetFullPath((Join-Path $script:RepoRoot 'relicbox.ps1'))
+    if ($schedule.ScriptPath) {
+        try { $actual = [IO.Path]::GetFullPath($schedule.ScriptPath) } catch { $actual = $schedule.ScriptPath }
+        $schedule.WrongPath = -not $actual.Equals($expected, [StringComparison]::OrdinalIgnoreCase)
     }
     $schedule.Active = [bool]($schedule.Time -or $schedule.AtLogOn)
     $schedule

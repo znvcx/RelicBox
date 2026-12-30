@@ -132,6 +132,10 @@
           </StackPanel>
           <!-- Ensuite : l'état de la sauvegarde et l'action courante. -->
           <StackPanel x:Name="HomeReady" Visibility="Collapsed">
+            <Border Style="{StaticResource Card}" x:Name="HomeScheduleMoved" Visibility="Collapsed"><DockPanel>
+              <Button x:Name="HomeScheduleFix" DockPanel.Dock="Right" Content="{{ui.home.scheduleFix}}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+              <TextBlock Text="{{ui.home.scheduleMoved}}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel></Border>
             <Border Style="{StaticResource Card}" x:Name="HomeNews" Visibility="Collapsed"><DockPanel>
               <Button x:Name="HomeNewsButton" DockPanel.Dock="Right" Content="{{ui.home.newsButton}}" VerticalAlignment="Center" Margin="16,0,0,0"/>
               <TextBlock x:Name="HomeNewsText" TextWrapping="Wrap" VerticalAlignment="Center"/>
@@ -205,7 +209,10 @@
           <StackPanel x:Name="StepKey" Visibility="Collapsed" HorizontalAlignment="Left" MaxWidth="820" Width="{Binding ActualWidth, ElementName=Steps}">
             <Border Style="{StaticResource Card}"><StackPanel>
               <TextBlock x:Name="KeyText" TextWrapping="Wrap"/>
-              <Button x:Name="KeyButton" HorizontalAlignment="Left" Content="{{ui.key.another}}" Margin="0,12,0,0"/>
+              <WrapPanel Margin="0,12,0,0">
+                <Button x:Name="KeyButton" Content="{{ui.key.another}}" Margin="0,0,8,0"/>
+                <Button x:Name="KeyExistingButton" Content="{{ui.key.existing}}"/>
+              </WrapPanel>
             </StackPanel></Border>
           </StackPanel>
 
@@ -264,6 +271,7 @@
               <WrapPanel>
                 <Button x:Name="SourceFolder" Content="{{ui.restore.folder}}" Margin="0,0,8,0"/>
                 <Button x:Name="SourceDrive" Content="Google Drive" Margin="0,0,8,0"/>
+                <Button x:Name="SourceDriveChange" Content="{{ui.restore.driveChange}}" Margin="0,0,8,0" Visibility="Collapsed"/>
                 <Button x:Name="SourceArchive" Content="{{ui.restore.archive}}"/>
               </WrapPanel>
             </StackPanel></Border>
@@ -391,6 +399,8 @@
       </StackPanel>
     </Border>
 
-    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" x:Name="Status" Margin="20,0,20,12" MinHeight="19" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+    <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2" Margin="20,0,20,12" MaxHeight="64" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <TextBlock x:Name="Status" MinHeight="19" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+    </ScrollViewer>
   </Grid>
 </Window>

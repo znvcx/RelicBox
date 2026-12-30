@@ -229,18 +229,22 @@ switch ($Commande) {
         $config = Get-RBConfig $dataPath
         if (-not $config.recipient) { $config.recipient = $recipient; Save-RBConfig $dataPath $config }
         $stamp = [DateTime]::Now.ToString('yyyy-MM-dd_HHmmss')
-        $undo = New-RBUndoArchive $plan $context $recipient (Get-RBProfileId $dataPath) (Join-Path $dataPath "undo/$stamp.relicbox.age")
-        if ($undo) { Get-RBText 'cli.undoSaved' $undo.Path }
+        $result = Invoke-RBLocked $dataPath {
+            $undo = New-RBUndoArchive $plan $context $recipient (Get-RBProfileId $dataPath) (Join-Path $dataPath "undo/$stamp.relicbox.age")
+            if ($undo) { Get-RBText 'cli.undoSaved' $undo.Path }
 
-        $rows = @(Invoke-RBRestore $plan $opened $identity $modules $context -OnProgress { param($t) Show-Progress $t })
-        Write-Progress -Activity 'RelicBox' -Completed
-        foreach ($group in $rows | Group-Object Result) {
-            "`n$(Get-RBText "result.$($group.Name)") : $($group.Count)"
-            if ($group.Name -in 'failed', 'manual') { foreach ($r in $group.Group) { "  $($r.Label)$(if ($r.Message) { " — $($r.Message)" })" } }
+            $rows = @(Invoke-RBRestore $plan $opened $identity $modules $context -OnProgress { param($t) Show-Progress $t })
+            Write-Progress -Activity 'RelicBox' -Completed
+            foreach ($group in $rows | Group-Object Result) {
+                "`n$(Get-RBText "result.$($group.Name)") : $($group.Count)"
+                if ($group.Name -in 'failed', 'manual') { foreach ($r in $group.Group) { "  $($r.Label)$(if ($r.Message) { " — $($r.Message)" })" } }
+            }
+            $missing = @(Test-RBRestore $opened $modules $context -Include $filter | Where-Object Status -EQ 'missing')
+            if ($missing) { Write-Warning (Get-RBText 'cli.notInPlace' ($missing.ItemId -join ', ')) }
+            Save-RBRestoreReport -DataPath $dataPath -Stamp $stamp -ArchivePath $opened.Path -Rows $rows -Missing @($missing.ItemId) -UndoPath $undo?.Path
         }
-        $missing = @(Test-RBRestore $opened $modules $context -Include $filter | Where-Object Status -EQ 'missing')
-        if ($missing) { Write-Warning (Get-RBText 'cli.notInPlace' ($missing.ItemId -join ', ')) }
-        $report = Save-RBRestoreReport -DataPath $dataPath -Stamp $stamp -ArchivePath $opened.Path -Rows $rows -Missing @($missing.ItemId) -UndoPath $undo?.Path
+        $report = $result | Select-Object -Last 1
+        $result | Select-Object -SkipLast 1
         "`n$(Get-RBText 'cli.report' $report.JsonPath)"
         Get-RBText 'cli.signOut'
     }

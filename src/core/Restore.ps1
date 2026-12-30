@@ -159,6 +159,7 @@ function Invoke-RBRestore {
     }
     if ($files.Count) {
         $written = [Collections.Generic.HashSet[string]]::new()
+        $readError = $null
         try {
             Read-RBSourceStream $Archive $Identity {
                 param($Name, $Content, $Modified)
@@ -179,8 +180,11 @@ function Invoke-RBRestore {
             }
         }
         catch {
-            $message = $_.Exception.Message
-            foreach ($name in $files.Keys | Where-Object { -not $written.Contains($_) }) { foreach ($operation in $files[$name]) { & $record $operation 'failed' $message } }
+            $readError = $_.Exception.Message
+        }
+        foreach ($name in $files.Keys | Where-Object { -not $written.Contains($_) }) {
+            $message = if ($readError) { $readError } else { Get-RBText 'restore.fileMissing' $name }
+            foreach ($operation in $files[$name]) { & $record $operation 'failed' $message }
         }
     }
 

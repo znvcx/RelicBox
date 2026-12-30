@@ -71,7 +71,10 @@ function New-RBBackup {
         $detectedIds += @($detected.Items | ForEach-Object { "$($m.Id):$($_.Key)" })
         $chosen = @($detected.Items | Where-Object { Test-RBSelected "$($m.Id):$($_.Key)" $_.DefaultSelected $Config })
         if ($Known) {
-            $unseen = @($chosen | Where-Object { "$($m.Id):$($_.Key)" -notin $Known -and "$($m.Id):$($_.Key)" -notin $Config.include })
+            $unseen = @($chosen | Where-Object {
+                $itemId = "$($m.Id):$($_.Key)"
+                $itemId -notin $Known -and -not ($Config.include | Where-Object { $itemId -like $_ })
+            })
             $newItems += @($unseen | ForEach-Object { "$($m.Id):$($_.Key)" })
             $chosen = @($chosen | Where-Object { $_ -notin $unseen })
         }

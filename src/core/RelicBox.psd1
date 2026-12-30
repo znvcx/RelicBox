@@ -24,7 +24,7 @@
         'New-RBRepository', 'Connect-RBRepository', 'Get-RBSnapshot', 'Open-RBSnapshot',
         'New-RBBackup', 'New-RBRestoreContext', 'New-RBRestorePlan', 'New-RBUndoArchive',
         'New-RBRestorePoint', 'Invoke-RBRestore', 'Test-RBRestore',
-        'Get-RBState', 'Invoke-RBRepositoryBackup', 'Invoke-RBAutomatic',
+        'Get-RBState', 'Invoke-RBLocked', 'Invoke-RBRepositoryBackup', 'Invoke-RBAutomatic',
         'Get-RBSchedule', 'Set-RBSchedule',
         'Get-RBTelemetry', 'Set-RBTelemetry', 'Send-RBTelemetry',
         'ConvertTo-RBModuleId', 'Format-RBSize', 'Invoke-RBAnalysis', 'Invoke-RBArchiveBackup',

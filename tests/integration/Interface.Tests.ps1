@@ -280,7 +280,7 @@ Describe 'Compte d''origine' {
         }
     }
     It 'affiche les réglages et leurs pages' {
-        $ui.Nav.SelectedItem = $ui.Nav.Items | Where-Object Tag -EQ 'Settings'
+        $ui.Nav.SelectedItem = $ui.Nav.Items | Where-Object Tag -EQ 'Settings'; Open-Nav
         Wait-Ui; Save-Capture '10-reglages'
         Show-Step 'destination' 'PageSettings'; Wait-Ui
         $ui.NextButton.Content | Should -Be (Get-RBText 'ui.finish')
@@ -363,7 +363,7 @@ Describe 'Nouveau compte' {
         $app.StepId | Should -Be 'destination'
         $ui.FolderPath.Text | Should -Be "$base\disque"
         $app.Identity | Should -Be $key
-        $ui.Nav.SelectedItem = $ui.Nav.Items | Where-Object Tag -EQ 'Restore'
+        $ui.Nav.SelectedItem = $ui.Nav.Items | Where-Object Tag -EQ 'Restore'; Open-Nav
         $app.StepId | Should -Be 'source'
     }
 }

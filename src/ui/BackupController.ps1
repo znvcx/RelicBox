@@ -63,6 +63,8 @@ function Update-Setup {
     }
     $ui.HomeNews.Visibility = if ($app.NewItems) { 'Visible' } else { 'Collapsed' }
     if ($app.NewItems) { $ui.HomeNewsText.Text = Get-RBText $(if ($config.sorted) { 'ui.home.added' } else { 'ui.home.news' }) $app.NewItems }
+    $scheduleMoved = [bool]($app.Schedule.Active -and $app.Schedule.PSObject.Properties['WrongPath'] -and $app.Schedule.WrongPath)
+    $ui.HomeScheduleMoved.Visibility = if ($scheduleMoved) { 'Visible' } else { 'Collapsed' }
 
     $ui.KeyText.Text = Get-RBText $(if ($config.recipient) { 'ui.key.present' } else { 'ui.key.absent' })
     $ui.KeyButton.Visibility = if ($config.recipient) { 'Visible' } else { 'Collapsed' }
@@ -239,6 +241,7 @@ function Start-Backup([string]$ArchivePath) {
         else { $ui.Status.Text = $text }
         Update-Setup
         $problems = @($r.Unreadable) + @($r.Modules | Where-Object { $_.status -ne 'ok' } | ForEach-Object { "$($_.id) : $($_['messages'] -join ' ')" }) | Where-Object { $_ }
+        if ($r.PSObject.Properties['MaintenanceError'] -and $r.MaintenanceError) { $problems += Get-RBText 'auto.maintenanceFailed' $r.MaintenanceError }
         if ($problems) { & $app.Notify ($text + "`n`n" + (Get-RBText 'ui.backup.problems') + "`n" + ($problems -join "`n")) }
         elseif ($app.ToArchive) { & $app.Notify $text }
     }

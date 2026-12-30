@@ -107,6 +107,7 @@ $app.Flows = @{
     )
     Restore = @(
         @{ Id = 'source'; Panel = 'StepSource'; Label = 'ui.source.label'; Title = 'ui.source.title'; Hint = 'ui.source.hint'; Default = $true
+            Enter = { Update-SourceControls }
             Next = { Get-RBText 'ui.restore.open' }; Ready = { [bool]$ui.SourcePath.Text.Trim() }; Go = { Open-Source }
         }
         @{ Id = 'date'; Panel = 'Snapshots'; Label = 'ui.date.label'; Title = 'ui.date.title'; Hint = 'ui.date.hint'; Default = $true
@@ -191,6 +192,11 @@ function Show-Page([string]$Name) {
     switch ($Name) { 'PageHome' { Update-Setup } 'PageSettings' { Update-Setup; Update-Telemetry } 'PageModules' { Update-Modules } 'PageLog' { Update-Log } }
 }
 
+function Update-SourceControls {
+    $ui.SourceKeyHint.Text = Get-RBText $(if ($app.IsArchive) { 'ui.restore.keyHintArchive' } else { 'ui.restore.keyHint' })
+    $ui.SourceDriveChange.Visibility = if (Test-Path -LiteralPath (Join-Path $DataPath 'rclone.conf')) { 'Visible' } else { 'Collapsed' }
+}
+
 function Open-Nav {
     if ($app.Moving -or $app.Busy) { return }
     try {
@@ -217,10 +223,16 @@ Add-ListClick $ui.SettingsRows { param($Row) Show-Step $Row.Step 'PageSettings' 
 Add-ListClick $ui.SummaryRows { param($Row) Show-Step $Row.Step 'backup' }
 
 Add-Click $ui.HomeBackupButton { Show-Step $app.Current.Backup }
-Add-Click $ui.HomeRestoreButton { Show-Step $app.Current.Restore }
+Add-Click $ui.HomeRestoreButton { if ($app.Current.Restore -eq 'result') { $app.Current.Restore = 'source' }; Show-Step $app.Current.Restore }
 Add-Click $ui.HomeNow { Start-Backup }
 Add-Click $ui.HomeReview { Show-Step 'items' }
 Add-Click $ui.HomeNewsButton { Show-Step 'items'; Show-Items $true; Select-Category '*new' }
+Add-Click $ui.HomeScheduleFix {
+    $s = $app.Schedule
+    try { & $app.SetSchedule $s.Time ([bool]$s.AtLogOn) }
+    finally { $app.Schedule = & $app.GetSchedule }
+    Update-Setup
+}
 
 foreach ($c in $ui.AskGroups, $ui.KeepGroups, $ui.SkipGroups) { Add-GroupClick $c { param($Group) Open-Group $Group } }
 Add-Click $ui.DetailButton { Show-Items $true; Select-Category '*' }
@@ -244,6 +256,7 @@ Add-Click $ui.SelectAllButton { Set-Rows $ui.Items.ItemsSource $true }
 Add-Click $ui.SelectNoneButton { Set-Rows $ui.Items.ItemsSource $false }
 
 Add-Click $ui.KeyButton { if (New-Key) { Show-Step 'destination' } }
+Add-Click $ui.KeyExistingButton { if (Use-ExistingKey) { Show-Step 'destination' } }
 Add-Click $ui.FolderBrowse { $folder = Select-Folder; if ($folder) { $ui.FolderPath.Text = $folder; $ui.DestFolder.IsChecked = $true } }
 Add-Click $ui.DestRelink { Initialize-Destination; Set-Destination }
 $ui.FolderPath.Add_TextChanged({ Update-Step })
@@ -278,9 +291,15 @@ Add-Click $ui.SourceDrive {
     Start-Work (Get-RBText 'ui.dest.driveWait') {
         try { $null = Get-RBRcloneEnvironment $dataPath; if (Test-Path -LiteralPath (Join-Path $dataPath 'rclone.conf')) { return 'rclone:relicbox-drive:RelicBox' } } catch { }
         Connect-RBDrive $dataPath
-    } @() { param($Output) $ui.SourcePath.Text = "$($Output[-1])" }
+    } @() { param($Output) $ui.SourcePath.Text = "$($Output[-1])"; Update-SourceControls }
 }
-$ui.SourcePath.Add_TextChanged({ $app.IsArchive = $ui.SourcePath.Text.Trim() -like '*.relicbox.age'; Update-Step })
+Add-Click $ui.SourceDriveChange {
+    if (-not (Confirm-Rclone)) { return }
+    Start-Work (Get-RBText 'ui.dest.driveWait') {
+        Connect-RBDrive $dataPath
+    } @() { param($Output) $ui.SourcePath.Text = "$($Output[-1])"; Update-SourceControls }
+}
+$ui.SourcePath.Add_TextChanged({ $app.IsArchive = $ui.SourcePath.Text.Trim() -like '*.relicbox.age'; Update-SourceControls; Update-Step })
 Add-Click $ui.RestoreAllButton { foreach ($r in $ui.RestoreItems.ItemsSource) { $r.IsSelected = $true } }
 Add-Click $ui.RestoreNoneButton { foreach ($r in $ui.RestoreItems.ItemsSource) { $r.IsSelected = $false } }
 Add-Click $ui.ProtectButton { Show-Step 'items' }
@@ -332,8 +351,11 @@ Add-Click $ui.TelemetryFigures { Start-Process 'https://ping.zrx.one/' }
 Add-Click $ui.LogRefresh { Update-Log }
 Add-Click $ui.LogFolder { Start-Process explorer.exe (Join-Path $DataPath 'logs') }
 
-$ui.Nav.Add_SelectionChanged({ Open-Nav })
 $ui.Nav.Add_PreviewMouseLeftButtonUp({ Open-Nav })
+$ui.Nav.Add_KeyDown({
+        param($Source, $EventArgs)
+        if ($EventArgs.Key -in 'Enter', 'Space') { Open-Nav; $EventArgs.Handled = $true }
+    })
 $ui.Window.Add_Closing({
         param($Source, $EventArgs)
         if ($app.Busy -and -not (& $app.Confirm (Get-RBText 'ui.closeBusy'))) { $EventArgs.Cancel = $true }

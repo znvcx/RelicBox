@@ -108,11 +108,13 @@ function Start-Restore {
         if (-not $config.recipient) { $config.recipient = $recipient; Save-RBConfig $dataPath $config }
         $stamp = [DateTime]::Now.ToString('yyyy-MM-dd_HHmmss')
         $modules = $options.Module ?? @(Get-RBModule)
-        $undo = New-RBUndoArchive $shared.Plan $shared.Context $recipient (Get-RBProfileId $dataPath) (Join-Path $dataPath "undo/$stamp.relicbox.age")
-        $rows = @(Invoke-RBRestore $shared.Plan $shared.Opened $shared.Identity $modules $shared.Context -OnProgress $progress)
-        $shared.Progress = Get-RBText 'ui.restore.verifying'
-        $missing = @(Test-RBRestore $shared.Opened $modules $shared.Context -Include $shared.Include | Where-Object Status -EQ 'missing' | ForEach-Object ItemId)
-        Save-RBRestoreReport -DataPath $dataPath -Stamp $stamp -ArchivePath $shared.Opened.Path -Rows $rows -Missing $missing -UndoPath $undo?.Path -UndoRecipient $(if ($undo) { $recipient })
+        Invoke-RBLocked $dataPath {
+            $undo = New-RBUndoArchive $shared.Plan $shared.Context $recipient (Get-RBProfileId $dataPath) (Join-Path $dataPath "undo/$stamp.relicbox.age")
+            $rows = @(Invoke-RBRestore $shared.Plan $shared.Opened $shared.Identity $modules $shared.Context -OnProgress $progress)
+            $shared.Progress = Get-RBText 'ui.restore.verifying'
+            $missing = @(Test-RBRestore $shared.Opened $modules $shared.Context -Include $shared.Include | Where-Object Status -EQ 'missing' | ForEach-Object ItemId)
+            Save-RBRestoreReport -DataPath $dataPath -Stamp $stamp -ArchivePath $shared.Opened.Path -Rows $rows -Missing $missing -UndoPath $undo?.Path -UndoRecipient $(if ($undo) { $recipient })
+        }
     } @() {
         param($Output)
         $r = $Output[0]

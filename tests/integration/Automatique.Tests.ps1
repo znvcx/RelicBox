@@ -17,6 +17,42 @@ Describe 'Sauvegarde automatique' {
         "$($d.Principal.RunLevel)" | Should -Be 'Limited'
         $d.Action.Arguments | Should -BeLike '*relicbox.ps1" automatique'
     }
+    It 'notifie un échec si state.json est illisible' {
+        $badData = Join-Path $TestDrive 'bad-state'
+        $null = New-Item -ItemType Directory -Path $badData -Force
+        Set-Content -LiteralPath (Join-Path $badData 'state.json') -Value '{invalide' -Encoding utf8NoBOM
+        $r = Invoke-RBAutomatic $badData @{ Context = $a; Module = $modules }
+        $r.Failure | Should -BeTrue
+        $r.Text | Should -Not -BeNullOrEmpty
+    }
+    It 'conserve les éléments connus d''un module en échec transitoire' {
+        $stateData = Join-Path $TestDrive 'transient-data'
+        $null = New-Item -ItemType Directory -Path $stateData -Force
+        Copy-Item -LiteralPath (Join-Path (Get-Data 'alice') 'config.json') -Destination $stateData -Force
+        $cfg = Get-RBConfig $stateData
+        $cfg.sorted = $false
+        Save-RBConfig $stateData $cfg
+        InModuleScope RelicBox -Parameters @{ DataPath = $stateData } {
+            Save-RBState $DataPath @{ known = @('dotfiles:.gitconfig', 'echec:item1'); lastBackup = $null; lastBackupLocation = $null; lastStatus = $null; lastProblems = $null; lastMaintenance = $null; lastError = $null }
+        }
+        $badModDir = Join-Path $TestDrive 'bad-mod'
+        $null = New-RBModuleFromTemplate -Id 'echec' -Name 'Echec' -Path $badModDir
+        Set-Content -LiteralPath "$badModDir\echec\module.ps1" "function Detect { param(`$Context) throw 'panne' }"
+        $testMods = @($modules) + @(Get-RBModule -Path $badModDir)
+        $null = Invoke-RBRepositoryBackup -DataPath $stateData -Context $a -Module $testMods
+        (Get-RBState $stateData).known | Should -Contain 'echec:item1'
+    }
+    It 'isole un échec d''entretien sans marquer la sauvegarde comme échouée' {
+        $mData = Join-Path $TestDrive 'maint-data'
+        $null = New-Item -ItemType Directory -Path $mData -Force
+        Copy-Item -LiteralPath (Join-Path (Get-Data 'alice') 'config.json') -Destination $mData -Force
+        Mock -ModuleName RelicBox Invoke-RBMaintenance { throw 'entretien bloqué' }
+        $res = Invoke-RBRepositoryBackup -DataPath $mData -Context $a -Module $modules
+        $res.MaintenanceError | Should -BeLike '*entretien bloqué*'
+        (Get-RBState $mData).lastError | Should -BeNullOrEmpty
+        $auto = Invoke-RBAutomatic (Get-Data 'alice') @{ Context = $a; Module = $modules }
+        $auto | Should -BeNullOrEmpty
+    }
 }
 
 Describe 'Modules ajoutés' {

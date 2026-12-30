@@ -261,8 +261,22 @@ Describe 'Restauration du registre' {
                 $actual = $restored.GetValue($name, $null, 'DoNotExpandEnvironmentNames')
                 ConvertTo-Json @($actual) -Compress | Should -BeExactly (ConvertTo-Json @($expected) -Compress) -Because $name
             }
-            # Une seconde simulation ne doit plus rien avoir à écrire.
+        # Une seconde simulation ne doit plus rien avoir à écrire.
             @(Get-RBStandardOperations $context $item).State | Should -Be (@('same') * $values.Count)
+        }
+    }
+
+    It 'enregistre en échec un fichier du plan absent lors de la relecture' {
+        InModuleScope RelicBox {
+            $ctx = New-RBContext -Roots ([ordered]@{ UserProfile = $TestDrive }) -Hkcu 'TestRegistry:\reg-missing'
+            $op = New-RBOperation file.write @{ id = 'dotfiles:absent'; name = 'absent' } 'UserProfile/absent' -State 'create' -Data @{ source = 'files/UserProfile/absent'; target = 'UserProfile/absent'; sha256 = ('0' * 64) }
+            $op.Module = 'dotfiles'
+            $archive = [pscustomobject]@{ Manifest = @{}; Files = @{} }
+            Mock Read-RBSourceStream { }
+            $rows = @(Invoke-RBRestore -Plan @($op) -Archive $archive -Identity '' -Module @([pscustomobject]@{ Id = 'dotfiles' }) -Context $ctx)
+            $rows | Should -HaveCount 1
+            $rows[0].Result | Should -Be 'failed'
+            $rows[0].Message | Should -BeLike '*absent*'
         }
     }
 }
@@ -288,6 +302,44 @@ Describe 'Catalogue de modules' {
         Mock -ModuleName RelicBox Invoke-WebRequest { throw 'ne doit pas être appelé' }
         { Save-RBCatalogModule @{ url = 'https://example.invalid/m.zip'; sha256 = 'invalide' } } | Should -Throw '*empreinte*'
         Should -Invoke -ModuleName RelicBox Invoke-WebRequest -Times 0
+    }
+
+    It 'refuse un module dont l''identifiant ou la version diffère du catalogue' {
+        $src = "$TestDrive\cat-mod"
+        $null = New-RBModuleFromTemplate -Id 'autre-id' -Name 'Autre' -Path $src
+        $zip = "$TestDrive\cat-mod.zip"
+        [IO.Compression.ZipFile]::CreateFromDirectory("$src\autre-id", $zip)
+        $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+        { InModuleScope RelicBox -Parameters @{ Zip = $zip; Hash = $hash; Folder = "$TestDrive\cat-dl1" } {
+                Expand-RBCatalogModule $Zip $Hash $Folder -ExpectedId 'attendu' -ExpectedVersion '1.0.0'
+            } } | Should -Throw '*identifiant*'
+        { InModuleScope RelicBox -Parameters @{ Zip = $zip; Hash = $hash; Folder = "$TestDrive\cat-dl2" } {
+                Expand-RBCatalogModule $Zip $Hash $Folder -ExpectedId 'autre-id' -ExpectedVersion '9.9.9'
+            } } | Should -Throw '*version*'
+    }
+}
+
+Describe 'Sauvegarde avec motifs d''inclusion' {
+    It 'inclut un nouvel élément correspondant à un motif explicite même si Known est fourni' {
+        $modDir = "$TestDrive\motif-mod"
+        $null = New-RBModuleFromTemplate -Id 'motif' -Name 'Motif' -Path $modDir
+        $targetFile = "$TestDrive\nouveau-secret.txt"
+        Set-Content -LiteralPath $targetFile -Value 'ok'
+        Set-Content -LiteralPath "$modDir\motif\module.ps1" @"
+function Detect { param(`$Context)
+    New-RBItem -Key '.ssh/nouveau' -Name 'Nouveau' -DefaultSelected `$true
+}
+function Collect { param(`$Context, `$Items)
+    New-RBCollected -Key '.ssh/nouveau' -Entries @((New-RBPathEntry `$Context '$($targetFile -replace '\\','\\')'))
+}
+"@
+        $mod = @(Get-RBModule -Path $modDir)
+        $ctx = New-RBContext -Roots ([ordered]@{ UserProfile = $TestDrive }) -Hkcu 'TestRegistry:\reg-motif'
+        $cfg = @{ recipient = (Get-RBRecipient (New-RBRecoveryKey)); include = @('motif:.ssh/*'); exclude = @(); sorted = $false; private = $false }
+        $out = Join-Path $TestDrive 'motif.relicbox.age'
+        $res = New-RBBackup -Module $mod -Config $cfg -ProfileId ([guid]::NewGuid().ToString()) -Path $out -Known @('motif:ancien') -Context $ctx
+        $res.NewItems | Should -BeNullOrEmpty
+        $res.Items | Should -Be 1
     }
 }
 
