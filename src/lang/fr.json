@@ -381,6 +381,7 @@
   "ui.modules.loading": "Téléchargement",
   "ui.modules.emptyCatalog": "Le catalogue ne propose aucun module pour l'instant.",
   "ui.modules.pick": "Choisissez un module",
+  "log.writeFailed": "Impossible d'écrire dans le journal RelicBox. Vérifiez que son dossier est accessible en écriture et que le fichier est disponible.",
   "ui.log.hint": "Les plus récents d'abord. Le journal ne contient ni mot de passe ni clé.",
   "ui.log.refresh": "Actualiser",
   "ui.log.folder": "Ouvrir le dossier",

@@ -16,5 +16,7 @@ function Write-RBLog {
     $line = [ordered]@{ time = [DateTime]::UtcNow.ToString('o'); event = $Event }
     foreach ($key in $Data.Keys) { $line[$key] = if ($Data[$key] -is [string]) { Protect-RBText $Data[$key] } else { $Data[$key] } }
     $file = Join-Path $script:LogPath "relicbox-$([DateTime]::Now.ToString('yyyy-MM-dd')).jsonl"
-    Add-Content -LiteralPath $file -Value ($line | ConvertTo-Json -Depth 5 -Compress) -Encoding utf8NoBOM
+    $json = $line | ConvertTo-Json -Depth 5 -Compress
+    try { Add-Content -LiteralPath $file -Value $json -Encoding utf8NoBOM -ErrorAction Stop }
+    catch { Write-Verbose (Get-RBText 'log.writeFailed') }
 }

@@ -59,6 +59,16 @@ BeforeAll {
 
 Describe 'Sauvegarde' {
     It 'est complète' { $backup.Status | Should -Be 'complete'; $backup.Unreadable | Should -BeNullOrEmpty }
+    It 'rend le résultat de la sauvegarde même si le journal est verrouillé' {
+        $logFile = Join-Path "$TestDrive\logs" "relicbox-$([DateTime]::Now.ToString('yyyy-MM-dd')).jsonl"
+        $lock = [IO.File]::Open($logFile, 'OpenOrCreate', 'ReadWrite', 'None')
+        try {
+            $ErrorActionPreference = 'Stop'
+            $result = New-RBBackup -Module $modules -Config $config -ProfileId $id -Path "$TestDrive\sorties-journal\a.relicbox.age" -Context $a
+            $result.Status | Should -Be 'complete'
+        }
+        finally { $lock.Dispose() }
+    }
     It 'écarte les caches et les journaux' { $archive.Files.Keys | Should -Not -Match 'Cache/|\.log$' }
     It 'ne laisse aucun secret lisible dans l''archive ni dans le journal' {
         $bytes = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($path))
