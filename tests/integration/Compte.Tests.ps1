@@ -77,6 +77,14 @@ Describe 'Sauvegarde' {
     It 'refuse de sauvegarder sans clé de récupération' {
         { New-RBBackup -Module $modules -Config @{ recipient = $null; include = @(); exclude = @() } -ProfileId $id -Path "$TestDrive\x.age" -Context $a } | Should -Throw '*clé de récupération*'
     }
+    It 'préserve le fichier partiel préexistant si une écriture échoue' {
+        $folder = New-Item -ItemType Directory "$TestDrive\archives-partielles"
+        $target = Join-Path $folder.FullName 'archive.relicbox.age'
+        Set-Content -LiteralPath "$target.partiel" -Value 'archive en cours' -NoNewline
+        { Write-RBArchive ([ordered]@{ schemaVersion = 1 }) @{} $config.recipient $target } | Should -Throw
+        Get-Content -LiteralPath "$target.partiel" -Raw | Should -Be 'archive en cours'
+        Get-ChildItem -LiteralPath $folder.FullName | Should -HaveCount 1
+    }
     It 'signale un fichier verrouillé sans perdre le reste' {
         $lock = [IO.File]::Open("$ua\.gitconfig", 'Open', 'ReadWrite', 'None')
         try {

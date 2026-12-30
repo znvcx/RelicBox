@@ -150,7 +150,7 @@ function Write-RBArchive {
     )
     $null = New-Item -ItemType Directory -Path (Split-Path $Path) -Force
     if (-not $Replace -and (Test-Path -LiteralPath $Path)) { throw (Get-RBText 'archive.exists' $Path) }
-    $temporary = "$Path.partiel"
+    $temporary = "$Path.partiel.$([guid]::NewGuid().ToString('N'))"
     $result = [pscustomobject]@{ Path = $Path; Files = 0; Bytes = [long]0; Unreadable = @() }
     $age = Start-RBProcess age '--encrypt', '--recipient', $Recipient, '--output', $temporary
     $done = $false
