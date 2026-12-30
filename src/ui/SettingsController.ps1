@@ -44,3 +44,42 @@ function Update-Log {
     [array]::Reverse($lines)
     $ui.LogText.Text = if ($lines) { $lines -join "`r`n" } else { Get-RBText 'ui.log.empty' }
 }
+
+function Send-Telemetry {
+    <# Envoi ou retrait en arrière-plan, sans bloquer la fenêtre. Ne fait rien sans accord. #>
+    $shell = [powershell]::Create()
+    $null = $shell.AddScript({ param($Core, $Path) Import-Module $Core; Send-RBTelemetry $Path }).AddArgument($coreManifest).AddArgument($DataPath)
+    $app.Telemetry = @{ Shell = $shell; Handle = $shell.BeginInvoke() }
+}
+
+function Set-Telemetry([bool]$Enabled) {
+    Set-RBTelemetry $DataPath $Enabled
+    Send-Telemetry
+}
+
+function Update-Telemetry {
+    $t = Get-RBTelemetry $DataPath
+    $ui.TelemetryCard.Visibility = if ($t.Available) { 'Visible' } else { 'Collapsed' }
+    $ui.TelemetryText.Text = if (-not $t.Enabled) { Get-RBText 'ui.telemetry.off' } else {
+        $last = if ($t.LastSentAt) { Get-RBText 'ui.telemetry.sent' ([datetime]$t.LastSentAt).ToLocalTime().ToString('d MMMM yyyy', [cultureinfo]'fr-FR') } else { Get-RBText 'ui.telemetry.notYet' }
+        "$(Get-RBText 'ui.telemetry.on') $last"
+    }
+    $ui.TelemetryButton.Content = Get-RBText $(if ($t.Enabled) { 'ui.telemetry.leave' } else { 'ui.telemetry.start' })
+}
+
+function Show-TelemetryQuestion {
+    <# Première ouverture : la question est seule à l'écran. #>
+    $ui.AskFacts.Text = Get-RBText 'ui.telemetry.facts' (Get-RBTelemetry $DataPath).Version
+    $ui.Side.Visibility = 'Collapsed'
+    [Windows.Controls.Grid]::SetColumn($ui.Pages, 0); [Windows.Controls.Grid]::SetColumnSpan($ui.Pages, 2)
+    foreach ($page in $ui.Pages.Children) { $page.Visibility = if ($page.Name -eq 'PageAsk') { 'Visible' } else { 'Collapsed' } }
+    $null = $ui.AskTitle.Focus()
+}
+
+function Complete-TelemetryQuestion([bool]$Enabled) {
+    # Réponse impossible à enregistrer : on continue, la question reviendra à la prochaine ouverture.
+    try { Set-Telemetry $Enabled } catch { & $app.Notify (Protect-RBText $_.Exception.Message) }
+    $ui.Side.Visibility = 'Visible'
+    [Windows.Controls.Grid]::SetColumnSpan($ui.Pages, 1); [Windows.Controls.Grid]::SetColumn($ui.Pages, 1)
+    Show-Page 'PageHome'
+}

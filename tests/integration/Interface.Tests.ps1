@@ -3,6 +3,7 @@
 # RELICBOX_CAPTURES : dossier où enregistrer une image de chaque page.
 
 BeforeAll {
+    $env:RELICBOX_PING_URL = 'non'  # aucune question, aucun envoi ; voir Participation.Tests.ps1
     $repo = Split-Path (Split-Path $PSScriptRoot)
     # TestDrive est vidé entre deux Describe : la sauvegarde d'Alice disparaîtrait avant Bob.
     $base = Join-Path ([IO.Path]::GetTempPath()) "relicbox-test-$([guid]::NewGuid().ToString('N'))"
@@ -73,6 +74,7 @@ BeforeAll {
     $key = New-RBRecoveryKey
 }
 AfterAll {
+    Remove-Item Env:RELICBOX_PING_URL -ErrorAction Ignore
     [RelicBox.Credentials]::Delete((InModuleScope RelicBox -Parameters @{ Loc = $location } { Get-RBCredentialName $Loc }))
     if ($registry -like 'HKCU:\Software\RelicBoxTests-*') { Remove-Item $registry -Recurse }
     if ((Split-Path $base -Leaf) -like 'relicbox-test-*') { Remove-Item -LiteralPath $base -Recurse -Force }

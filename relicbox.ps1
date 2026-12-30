@@ -192,6 +192,7 @@ switch ($Commande) {
     'automatique' {
         $outcome = Invoke-RBAutomatic $dataPath
         if ($outcome) { Show-RBNotification $outcome.Text -Failure:$outcome.Failure; $outcome.Text }
+        Send-RBTelemetry $dataPath  # n'envoie rien sans accord
     }
 
     'nouveau-module' {

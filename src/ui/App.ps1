@@ -188,7 +188,7 @@ function Show-Page([string]$Name) {
     foreach ($page in $ui.Pages.Children) { $page.Visibility = if ($page.Name -eq $Name) { 'Visible' } else { 'Collapsed' } }
     $tag = switch ($Name) { 'PageHome' { 'Home' } 'PageWizard' { if (-not $app.Return) { $app.Flow } } default { 'Settings' } }
     if ($tag) { $app.Moving = $true; $ui.Nav.SelectedItem = $ui.Nav.Items | Where-Object Tag -EQ $tag; $app.Moving = $false }
-    switch ($Name) { 'PageHome' { Update-Setup } 'PageSettings' { Update-Setup } 'PageModules' { Update-Modules } 'PageLog' { Update-Log } }
+    switch ($Name) { 'PageHome' { Update-Setup } 'PageSettings' { Update-Setup; Update-Telemetry } 'PageModules' { Update-Modules } 'PageLog' { Update-Log } }
 }
 
 function Open-Nav {
@@ -324,6 +324,11 @@ Add-Click $ui.ModuleCatalog {
     }
 }
 
+Add-Click $ui.AskYes { Complete-TelemetryQuestion $true }
+Add-Click $ui.AskNo { Complete-TelemetryQuestion $false }
+Add-Click $ui.TelemetryButton { Set-Telemetry (-not (Get-RBTelemetry $DataPath).Enabled); Update-Telemetry }
+Add-Click $ui.TelemetryFigures { Start-Process 'https://ping.zrx.one/' }
+
 Add-Click $ui.LogRefresh { Update-Log }
 Add-Click $ui.LogFolder { Start-Process explorer.exe (Join-Path $DataPath 'logs') }
 
@@ -336,6 +341,7 @@ $ui.Window.Add_Closing({
 
 Show-Page 'PageHome'
 Update-Selection
+if ((Get-RBTelemetry $DataPath).Ask) { Show-TelemetryQuestion } else { Send-Telemetry }
 if ($TestSetup) { return }
 $null = $ui.Window.ShowDialog()
 $timer.Stop()

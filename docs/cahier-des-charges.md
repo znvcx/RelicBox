@@ -18,7 +18,7 @@ L'outil doit être **évolutif** et utilisable par d'autres personnes, dont la c
 
 - Windows 11 (Pro). Prévoir la compatibilité avec Windows 10 si possible.
 - Ne pas nécessiter de droits administrateur pour les fonctions de base. Les modules qui en exigent (services système, Wi-Fi, imprimantes partagées) doivent le signaler et demander une élévation explicite.
-- Aucune donnée n'est envoyée ailleurs que vers la destination choisie par l'utilisateur.
+- Aucune donnée de l'utilisateur n'est envoyée ailleurs que vers la destination qu'il a choisie. Seul le comptage des utilisateurs, soumis à son accord, sort de ce cadre : nom et version du logiciel, numéro tiré au hasard.
 - Interface en français, avec système de traduction (fichiers de langue séparés) pour ajouter l'anglais plus tard.
 - Pas de renommage de compte ni de dossier utilisateur. Les chemins sont toutefois stockés **relativement à `%USERPROFILE%`** (et aux autres variables d'environnement), afin que la restauration fonctionne dans un nouveau compte, quel que soit son nom.
 - Le code doit être clair, documenté, testé, et versionné (Git).

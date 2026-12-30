@@ -2,7 +2,7 @@
 
 $script:RepoRoot = Split-Path (Split-Path $PSScriptRoot)
 
-foreach ($file in 'Constants', 'Text', 'Paths', 'Security', 'Log', 'Config', 'Items', 'Entries', 'Modules', 'Inventory', 'Triage', 'Tools', 'Archive', 'Repository', 'Backup', 'Restore', 'Schedule', 'ModuleStore', 'Workflows') {
+foreach ($file in 'Constants', 'Text', 'Paths', 'Security', 'Log', 'Config', 'Items', 'Entries', 'Modules', 'Inventory', 'Triage', 'Tools', 'Archive', 'Repository', 'Backup', 'Restore', 'Schedule', 'Telemetry', 'ModuleStore', 'Workflows') {
     . (Join-Path $PSScriptRoot "$file.ps1")
 }
 Set-RBLanguage 'fr'
@@ -37,6 +37,8 @@ $publicFunctions = @(
     'New-RBRestorePoint', 'Invoke-RBRestore', 'Test-RBRestore',
     'Get-RBState', 'Invoke-RBRepositoryBackup', 'Invoke-RBAutomatic',
     'Get-RBSchedule', 'Set-RBSchedule'
+    # Participation : être compté, sur accord
+    'Get-RBTelemetry', 'Set-RBTelemetry', 'Send-RBTelemetry'
     # Orchestration partagée CLI/UI
     'ConvertTo-RBModuleId', 'Format-RBSize', 'Invoke-RBAnalysis', 'Invoke-RBArchiveBackup',
     'Format-RBRestorePlan', 'Save-RBRestoreReport'

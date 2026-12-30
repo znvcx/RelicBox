@@ -26,6 +26,7 @@
         'New-RBRestorePoint', 'Invoke-RBRestore', 'Test-RBRestore',
         'Get-RBState', 'Invoke-RBRepositoryBackup', 'Invoke-RBAutomatic',
         'Get-RBSchedule', 'Set-RBSchedule',
+        'Get-RBTelemetry', 'Set-RBTelemetry', 'Send-RBTelemetry',
         'ConvertTo-RBModuleId', 'Format-RBSize', 'Invoke-RBAnalysis', 'Invoke-RBArchiveBackup',
         'Format-RBRestorePlan', 'Save-RBRestoreReport'
     )

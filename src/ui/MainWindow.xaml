@@ -82,7 +82,7 @@
   <Grid>
     <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Grid.ColumnDefinitions><ColumnDefinition Width="180"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-    <DockPanel Margin="8,16,0,8">
+    <DockPanel x:Name="Side" Margin="8,16,0,8">
       <TextBlock DockPanel.Dock="Top" Text="RelicBox" FontSize="20" FontWeight="SemiBold" Margin="12,0,0,16"/>
       <ListBox x:Name="Nav" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource Tab}" SelectedIndex="0" AutomationProperties.Name="{{ui.nav.menu}}">
         <ListBoxItem Tag="Home" Content="{{ui.nav.home}}"/>
@@ -93,6 +93,25 @@
     </DockPanel>
 
     <Grid Grid.Column="1" x:Name="Pages" Margin="20,16,20,8">
+      <!-- La question du premier lancement : seule à l'écran, le menu est masqué. -->
+      <ScrollViewer x:Name="PageAsk" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel MaxWidth="640" VerticalAlignment="Center" Margin="0,16">
+          <TextBlock x:Name="AskTitle" Text="{{ui.telemetry.question}}" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,16" Focusable="True" FocusVisualStyle="{x:Null}" AutomationProperties.HeadingLevel="Level1"/>
+          <TextBlock Text="{{ui.telemetry.intro}}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+          <Border Style="{StaticResource Card}"><StackPanel>
+            <TextBlock x:Name="AskFacts" TextWrapping="Wrap"/>
+          </StackPanel></Border>
+          <TextBlock TextWrapping="Wrap" Margin="0,4,0,12"><Run FontWeight="SemiBold" Text="{{ui.telemetry.littleTitle}}"/> <Run Text="{{ui.telemetry.little}}"/></TextBlock>
+          <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"><Run FontWeight="SemiBold" Text="{{ui.telemetry.usefulTitle}}"/> <Run Text="{{ui.telemetry.useful}}"/></TextBlock>
+          <TextBlock TextWrapping="Wrap" Margin="0,0,0,20"><Run FontWeight="SemiBold" Text="{{ui.telemetry.stopTitle}}"/> <Run Text="{{ui.telemetry.stop}}"/></TextBlock>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+            <Button x:Name="AskYes" Content="{{ui.telemetry.yes}}" Style="{DynamicResource AccentButtonStyle}" MinWidth="150"/>
+            <Button x:Name="AskNo" Content="{{ui.telemetry.no}}" MinWidth="150" Margin="12,0,0,0"/>
+          </StackPanel>
+          <TextBlock Style="{StaticResource Hint}" Text="{{ui.telemetry.privacy}}"/>
+        </StackPanel>
+      </ScrollViewer>
+
       <!-- Accueil -->
       <ScrollViewer x:Name="PageHome" VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel HorizontalAlignment="Left" MaxWidth="820" Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
@@ -310,6 +329,15 @@
             <TextBlock Style="{StaticResource Section}" Text="{{ui.settings.archive}}"/>
             <TextBlock Style="{StaticResource Hint}" Text="{{ui.settings.archiveHint}}"/>
             <Button x:Name="ExportButton" HorizontalAlignment="Left" Content="{{ui.backup.export}}"/>
+          </StackPanel></Border>
+          <Border Style="{StaticResource Card}" x:Name="TelemetryCard"><StackPanel>
+            <TextBlock Style="{StaticResource Section}" Text="{{ui.telemetry.title}}"/>
+            <TextBlock x:Name="TelemetryText" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <TextBlock Style="{StaticResource Hint}" Text="{{ui.telemetry.hint}}"/>
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="TelemetryButton"/>
+              <Button x:Name="TelemetryFigures" Content="{{ui.telemetry.figures}}" Margin="8,0,0,0"/>
+            </StackPanel>
           </StackPanel></Border>
           <Border Style="{StaticResource Card}"><StackPanel>
             <TextBlock Style="{StaticResource Section}" Text="{{ui.settings.advanced}}"/>

@@ -87,6 +87,10 @@ Invoke-Pester tests
 
 RelicBox crée une clé de récupération que vous devez enregistrer vous-même dans un gestionnaire de mots de passe. Sans elle, une sauvegarde ne peut pas être ouverte depuis un nouveau compte.
 
+## Participation
+
+À la première ouverture, RelicBox demande s'il peut vous compter parmi ses utilisateurs. Sans votre accord, rien n'est envoyé. Avec, il envoie une fois par semaine au plus à [ping.zrx.one](https://ping.zrx.one/) son nom, sa version et un numéro tiré au hasard. Rien sur vous, vos logiciels ou vos sauvegardes. Le choix se change à tout moment dans les Réglages ; votre installation est alors retirée des chiffres.
+
 ## Licence
 
 [MIT](LICENSE)
