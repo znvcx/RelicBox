@@ -31,11 +31,16 @@ function Clear-RBClipboard {
     param([string]$Secret)
     try {
         Add-Type -AssemblyName System.Windows.Forms
-        if ($Secret -and -not ([Windows.Forms.Clipboard]::ContainsText() -and [Windows.Forms.Clipboard]::GetText().Contains($Secret))) {
-            return $true
+        # Un morceau de la clé (un double-clic s'arrête aux tirets) doit aussi être effacé.
+        $holdsSecret = {
+            if (-not [Windows.Forms.Clipboard]::ContainsText()) { return $false }
+            $text = [Windows.Forms.Clipboard]::GetText()
+            $part = $text.Trim()
+            $text.Contains($Secret) -or ($part.Length -ge 8 -and $Secret.Contains($part))
         }
+        if ($Secret -and -not (& $holdsSecret)) { return $true }
         [Windows.Forms.Clipboard]::Clear()
-        return (-not $Secret -or -not ([Windows.Forms.Clipboard]::ContainsText() -and [Windows.Forms.Clipboard]::GetText().Contains($Secret)))
+        return (-not $Secret -or -not (& $holdsSecret))
     }
     catch {
         Write-Verbose "$_"
