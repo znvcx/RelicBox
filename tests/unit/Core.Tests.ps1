@@ -539,6 +539,18 @@ Describe 'Correctifs issues #30-#32' {
         @(Get-ChildItem -LiteralPath $dir -Force -Filter '*.tmp') | Should -BeNullOrEmpty
     }
 
+    It 'montre et couvre par l''empreinte les fichiers cachés d''un module' {
+        $src = New-RBModuleFromTemplate -Id 'cache' -Name 'Caché' -Path (Join-Path $TestDrive 'modules-caches')
+        $before = (Get-RBModulePreview $src).Hash
+        $file = Join-Path $src 'cache.ps1'
+        Set-Content -LiteralPath $file -Value '# code-cache' -Encoding utf8NoBOM
+        (Get-Item -LiteralPath $file).Attributes = 'Hidden'
+
+        $preview = Get-RBModulePreview $src
+        $preview.Code | Should -Match 'code-cache'
+        $preview.Hash | Should -Not -Be $before
+    }
+
     It 'préserve la version installée d''un module si la mise à jour échoue pendant la copie' {
         $dest = Join-Path $TestDrive 'modules-installes'
         $src = New-RBModuleFromTemplate -Id 'mon-test' -Name 'Mon Test' -Path (Join-Path $TestDrive 'modules-src')

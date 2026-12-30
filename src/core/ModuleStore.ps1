@@ -25,7 +25,8 @@ function Get-RBModulePreview {
     $folder = Get-Item -LiteralPath $Path -ErrorAction Stop
     $json = Get-Content -LiteralPath (Join-Path $folder.FullName 'module.json') -Raw -ErrorAction Stop
     $null = Test-Json -Json $json -SchemaFile (Join-Path $script:RepoRoot 'schemas/module.schema.json') -ErrorAction Stop
-    $files = @(Get-ChildItem -LiteralPath $folder.FullName -Recurse -File | Sort-Object FullName)
+    # -Force : la copie prend aussi les fichiers cachés, ils doivent être montrés et couverts par l'empreinte.
+    $files = @(Get-ChildItem -LiteralPath $folder.FullName -Recurse -File -Force | Sort-Object FullName)
     $listing = $files | ForEach-Object { "$($_.FullName.Substring($folder.FullName.Length + 1)):$((Get-FileHash -LiteralPath $_.FullName).Hash)" }
     [pscustomobject]@{
         Path = $folder.FullName; Manifest = $json | ConvertFrom-Json -AsHashtable; Hash = Get-RBSha256 ($listing -join "`n")
