@@ -43,12 +43,13 @@ function Invoke-RBRepositoryBackup {
         $state = Get-RBState $DataPath
         $profileId = Get-RBProfileId $DataPath
         $sorted = $Automatic -and $config.sorted
+        $detections = @{}
         if ($sorted) {
             if ($OnProgress) { & $OnProgress (Get-RBText 'ui.triage.running') }
-            $config = Resolve-RBSelection $config $Module $profileId $Context
+            $config = Resolve-RBSelection $config $Module $profileId $Context -Detections $detections
         }
         $known = if ($Automatic -and -not $sorted -and $state.known) { [string[]]$state.known }
-        $result = New-RBBackup -Module $Module -Config $config -ProfileId $profileId -Repository $Repository -Context $Context -Known $known -OnProgress $OnProgress
+        $result = New-RBBackup -Module $Module -Config $config -ProfileId $profileId -Repository $Repository -Context $Context -Known $known -OnProgress $OnProgress -Detections $detections
         if ($sorted -and $state.known) { $result.NewItems = @($result.Modules | Where-Object { $_.id -ne $script:LooseModule } | ForEach-Object { $_.items } | ForEach-Object { $_.id } | Where-Object { $_ -notin $state.known }) }
         if (-not $known) { $state.known = @($result.Detected) }
         $state.lastBackup = [DateTime]::UtcNow.ToString('o')

@@ -74,10 +74,11 @@ function Invoke-RBArchiveBackup {
     $config = Get-RBConfig $DataPath
     $profileId = Get-RBProfileId $DataPath
     $known = if (-not $Reviewed -and -not $config.sorted) { [string[]](Get-RBState $DataPath).known }
+    $detections = @{}
     if (-not $Reviewed -and $config.sorted) {
-        $config = Resolve-RBSelection $config $Module $profileId $Context
+        $config = Resolve-RBSelection $config $Module $profileId $Context -Detections $detections
     }
-    New-RBBackup -Module $Module -Config $config -ProfileId $profileId -Path $Path -Known $known -Context $Context -OnProgress $OnProgress -Replace:$Replace
+    New-RBBackup -Module $Module -Config $config -ProfileId $profileId -Path $Path -Known $known -Context $Context -OnProgress $OnProgress -Replace:$Replace -Detections $detections
 }
 
 function Format-RBRestorePlan {

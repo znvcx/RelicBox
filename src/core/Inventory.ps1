@@ -77,13 +77,16 @@ function New-RBInventory {
     Analyse le compte et renvoie l'inventaire. Lecture seule.
     .PARAMETER OnProgress
     Appelé avec l'identifiant du module avant son exécution.
+    .PARAMETER Detections
+    Table remplie avec le résultat de chaque détection réussie, par chemin de module, pour New-RBBackup.
     #>
     param(
         [Parameter(Mandatory)][object[]]$Module,
         [Parameter(Mandatory)][string]$ProfileId,
         $Context = (New-RBContext),
         [switch]$SkipUnclassified,
-        [scriptblock]$OnProgress
+        [scriptblock]$OnProgress,
+        [hashtable]$Detections
     )
     $moduleReports = @()
     $items = [Collections.Generic.List[object]]::new()
@@ -92,6 +95,8 @@ function New-RBInventory {
     foreach ($m in $Module) {
         if ($OnProgress) { & $OnProgress $m.Id }
         $run = Invoke-RBDetect $m $Context
+        # Un échec n'est pas retenu : la sauvegarde réessaiera. Copie : le statut peut changer ci-dessous.
+        if ($null -ne $Detections -and $run.Status -ne 'failed') { $Detections[$m.Path] = $run.PSObject.Copy() }
         foreach ($item in $run.Items) {
             if ($item.Path) { $knownPaths.Add($item.Path) }
             try { $converted = ConvertTo-RBInventoryItem $item $m.Id $m.Manifest.category $Context }

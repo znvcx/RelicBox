@@ -112,8 +112,8 @@ function Resolve-RBSelection {
     .DESCRIPTION
     Les choix de l'utilisateur l'emportent sur le tri. Rien n'est enregistré.
     #>
-    param([Parameter(Mandatory)][hashtable]$Config, [Parameter(Mandatory)][object[]]$Module, [Parameter(Mandatory)][string]$ProfileId, [Parameter(Mandatory)]$Context)
-    $items = (New-RBInventory -Module $Module -ProfileId $ProfileId -Context $Context).items
+    param([Parameter(Mandatory)][hashtable]$Config, [Parameter(Mandatory)][object[]]$Module, [Parameter(Mandatory)][string]$ProfileId, [Parameter(Mandatory)]$Context, [hashtable]$Detections)
+    $items = (New-RBInventory -Module $Module -ProfileId $ProfileId -Context $Context -Detections $Detections).items
     $triage = Get-RBTriage $items $Context
     $chosen = @{
         $true  = [Collections.Generic.List[string]]::new([string[]]@($Config['include'] | Where-Object { $_ }))

@@ -504,6 +504,21 @@ Describe 'Correctifs issues #16-#29' {
         Test-Path -LiteralPath $archivePath | Should -BeFalse
     }
 
+    It 'une sauvegarde triée ne détecte chaque module qu''une fois' {
+        $root = New-Item -ItemType Directory "$TestDrive\une-fois" -Force
+        $ctx = New-RBContext -Roots @{ UserProfile = $root.FullName; RoamingAppData = "$root\r"; LocalAppData = "$root\l" }
+        $trace = "$TestDrive\une-fois-trace.txt"
+        $m = New-TestModule 'une-fois' @"
+function Detect { param(`$Context) Add-Content '$trace' 'x'; New-RBItem -Key a -Name a }
+function Collect { param(`$Context, `$Items) New-RBCollected a @(New-RBDataEntry 'v') }
+"@
+        $data = "$TestDrive\une-fois-data"
+        Save-RBConfig $data @{ recipient = (Get-RBRecipient (New-RBRecoveryKey)); sorted = $true }
+        $result = Invoke-RBArchiveBackup -DataPath $data -Module @($m) -Path "$TestDrive\une-fois.relicbox.age" -Context $ctx
+        $result.Items | Should -Be 1
+        @(Get-Content $trace).Count | Should -Be 1
+    }
+
     It 'Connect-RBRepository propage un dépôt verrouillé au lieu de recréer un mot de passe' {
         $loc = Join-Path $TestDrive 'repo-locked'
         $data = Join-Path $TestDrive 'data-locked'

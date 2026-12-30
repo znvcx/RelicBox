@@ -50,12 +50,15 @@ function New-RBBackup {
     Sauvegarde les éléments cochés dans une archive chiffrée (Path) ou un dépôt (Repository). Ne modifie aucun réglage.
     .PARAMETER Known
     Éléments déjà vus. S'il est fourni, un élément nouveau et non choisi explicitement n'est pas sauvegardé, mais renvoyé dans NewItems.
+    .PARAMETER Detections
+    Détections déjà faites par Resolve-RBSelection : les modules concernés ne sont pas analysés une seconde fois.
     .OUTPUTS
     Résultat de Write-RBArchive, complété par le nombre d'éléments et l'état de chaque module.
     #>
     param(
         [Parameter(Mandatory)][object[]]$Module, [Parameter(Mandatory)][hashtable]$Config, [Parameter(Mandatory)][string]$ProfileId,
-        [string]$Path, $Repository, [string[]]$Known, $Context = (New-RBContext), [scriptblock]$OnProgress, [switch]$Replace
+        [string]$Path, $Repository, [string[]]$Known, $Context = (New-RBContext), [scriptblock]$OnProgress, [switch]$Replace,
+        [hashtable]$Detections = @{}
     )
     if (-not $Config.recipient) { throw (Get-RBText 'key.required') }
     $manifest = New-RBManifest $ProfileId $Context
@@ -64,7 +67,7 @@ function New-RBBackup {
     $newItems = @()
     foreach ($m in $Module) {
         if ($OnProgress) { & $OnProgress $(if ($m.Manifest) { Get-RBLocalized $m.Manifest.name } else { $m.Id }) }
-        $detected = Invoke-RBDetect $m $Context
+        $detected = $Detections[$m.Path] ?? (Invoke-RBDetect $m $Context)
         $detectedIds += @($detected.Items | ForEach-Object { "$($m.Id):$($_.Key)" })
         $chosen = @($detected.Items | Where-Object { Test-RBSelected "$($m.Id):$($_.Key)" $_.DefaultSelected $Config })
         if ($Known) {
