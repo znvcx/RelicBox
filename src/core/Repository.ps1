@@ -88,13 +88,13 @@ function Connect-RBDrive {
                 if ($previousPassword) { [RelicBox.Credentials]::Write('RelicBox:rclone', $previousPassword) }
                 else { [RelicBox.Credentials]::Delete('RelicBox:rclone') }
             }
-            if ($replaced) {
-                if (Test-Path -LiteralPath $backup) { Move-Item -LiteralPath $backup -Destination $file -Force -ErrorAction Ignore }
-                elseif (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -ErrorAction Ignore }
-            }
+            # L'ancienne configuration peut avoir été écartée sans que la nouvelle soit en place.
+            if (Test-Path -LiteralPath $backup) { Move-Item -LiteralPath $backup -Destination $file -Force -ErrorAction Ignore }
+            elseif ($replaced -and (Test-Path -LiteralPath $file)) { Remove-Item -LiteralPath $file -ErrorAction Ignore }
             if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -ErrorAction Ignore }
         }
-        if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -ErrorAction Ignore }
+        # Après un échec, une copie qui n'a pas pu être remise en place est conservée.
+        elseif (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -ErrorAction Ignore }
     }
 }
 

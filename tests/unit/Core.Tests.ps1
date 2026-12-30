@@ -457,6 +457,27 @@ Describe 'Google Drive (Connect-RBDrive)' {
             else { [RelicBox.Credentials]::Delete('RelicBox:rclone') }
         }
     }
+
+    It 'remet l''ancienne configuration si la nouvelle ne peut pas être mise en place' {
+        $dir = New-Item -ItemType Directory "$TestDrive\drive-move-fail" -Force
+        Set-Content -LiteralPath (Join-Path $dir 'rclone.conf') -Value 'ANCIENNE_CONFIG_CHIFFREE' -Encoding utf8NoBOM
+        InModuleScope RelicBox -Parameters @{ Dir = $dir.FullName } {
+            Mock Invoke-RBTool {
+                param($Tool, $Arguments, $Environment)
+                if ($Arguments -contains 'touch' -or $Arguments -contains 'encryption') {
+                    Set-Content -LiteralPath $Environment.RCLONE_CONFIG -Value 'RCLONE_ENCRYPT_V0:' -Encoding utf8NoBOM
+                }
+                [pscustomobject]@{ ExitCode = 0; Output = ''; Error = '' }
+            }
+            Mock Move-Item {
+                if ($LiteralPath -like '*.new.*') { throw 'fichier verrouillé' }
+                [IO.File]::Move($LiteralPath, $Destination, $true)
+            }
+            { Connect-RBDrive $Dir } | Should -Throw '*fichier verrouillé*'
+            (Get-Content -LiteralPath (Join-Path $Dir 'rclone.conf') -Raw).Trim() | Should -Be 'ANCIENNE_CONFIG_CHIFFREE'
+            @(Get-ChildItem -LiteralPath $Dir).Name | Should -Be 'rclone.conf'
+        }
+    }
 }
 
 Describe 'Correctifs issues #16-#29' {
