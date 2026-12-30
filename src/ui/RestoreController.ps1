@@ -68,7 +68,10 @@ function Open-Source {
     } @($path, $key) {
         param($Output)
         if (-not $Output) { throw (Get-RBText 'ui.restore.empty') }
-        $ui.Snapshots.ItemsSource = @($Output | ForEach-Object { [RelicBox.Choice]@{ Label = "$($_.Time.ToString('dd.MM.yyyy HH:mm')) — $($_.Machine) — $($_.User)"; Value = $_.Id } })
+        $ui.Snapshots.ItemsSource = @($Output | ForEach-Object {
+                $statusSuffix = if ($_.Status -eq 'partial') { " — $(Get-RBText 'status.partial')" } else { '' }
+                [RelicBox.Choice]@{ Label = "$($_.Time.ToString('dd.MM.yyyy HH:mm')) — $($_.Machine) — $($_.User)$statusSuffix"; Value = $_.Id }
+            })
         $ui.Snapshots.SelectedIndex = 0
         Show-Step 'date'
     }
@@ -89,7 +92,11 @@ function Open-Snapshot {
             if ($group -eq 'skipped') { $group = if ($i.module -in 'winget', 'msstore') { 'software' } else { 'windows' } }
             [pscustomobject]@{ Id = $i.id; Name = $i.name; Module = $(if ($i.module) { $modules[$i.module] ?? $i.module } else { Get-RBText 'category.unclassified' }); Sensitive = $i.sensitive; Group = $group }
         }
-    } @($ui.Snapshots.SelectedItem.Value) { param($Output) Show-Opened $Output }
+    } @($ui.Snapshots.SelectedItem.Value) {
+        param($Output)
+        Show-Opened $Output
+        if ($shared.Opened.Manifest.status -eq 'partial') { $ui.Status.Text = Get-RBText 'ui.restore.partialSnapshot' }
+    }
 }
 
 function Start-Plan {
@@ -104,7 +111,7 @@ function Start-Plan {
     } @(, $ids) {
         param($Output)
         $c = $Output[0].Count
-        $app.PlanReady = $true; $app.PlanChanges = $c.create + $c.replace
+        $app.PlanReady = $true; $app.PlanChanges = $c.create + $c.replace; $app.PlanReplaces = $c.replace
         Show-Step 'review'
         $ui.StepHint.Text = (Get-RBText 'cli.planCounts' $c.create $c.replace $c.same $c.todo) + ' ' + (Get-RBText $(if ($app.PlanChanges) { 'ui.restore.hint' } else { 'cli.nothingToDo' }))
         $ui.Report.Text = $Output[0].Text
@@ -125,7 +132,7 @@ function Start-Restore {
         $rows = @(Invoke-RBRestore $shared.Plan $shared.Opened $shared.Identity $modules $shared.Context -OnProgress $progress)
         $shared.Progress = Get-RBText 'ui.restore.verifying'
         $missing = @(Test-RBRestore $shared.Opened $modules $shared.Context -Include $shared.Include | Where-Object Status -EQ 'missing' | ForEach-Object ItemId)
-        Save-RBRestoreReport -DataPath $dataPath -Stamp $stamp -ArchivePath $shared.Opened.Path -Rows $rows -Missing $missing -UndoPath $undo?.Path
+        Save-RBRestoreReport -DataPath $dataPath -Stamp $stamp -ArchivePath $shared.Opened.Path -Rows $rows -Missing $missing -UndoPath $undo?.Path -UndoRecipient $(if ($undo) { $recipient })
     } @() {
         param($Output)
         $r = $Output[0]
@@ -140,6 +147,16 @@ function Start-Restore {
 }
 
 function Confirm-Restore {
+    if ($app.PlanReplaces -gt 0 -and -not $shared.Identity) {
+        $undoKey = & $app.AskKey
+        if (-not $undoKey) { return }
+        $undoKey = $undoKey.Trim()
+        $null = Get-RBRecipient $undoKey
+        if ($shared.Repository) {
+            $null = Invoke-RBRestic $shared.Repository 'cat', 'config', '--no-lock' -Password $undoKey
+        }
+        $shared.Identity = $undoKey
+    }
     if (-not (& $app.Confirm (Get-RBText 'ui.restore.confirm'))) { return }
     Start-Work (Get-RBText 'cli.restorePoint') { [bool](& $restorePoint) } @() {
         param($Output)

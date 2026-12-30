@@ -7,7 +7,7 @@ function Get-RBState {
     param([Parameter(Mandatory)][string]$DataPath)
     $file = Join-Path $DataPath 'state.json'
     $state = if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable -DateKind String } else { @{} }
-    foreach ($key in 'known', 'lastBackup', 'lastMaintenance', 'lastError') { if (-not $state.ContainsKey($key)) { $state[$key] = $null } }
+    foreach ($key in 'known', 'lastBackup', 'lastBackupLocation', 'lastStatus', 'lastProblems', 'lastMaintenance', 'lastError') { if (-not $state.ContainsKey($key)) { $state[$key] = $null } }
     $state
 }
 
@@ -53,6 +53,10 @@ function Invoke-RBRepositoryBackup {
         if ($sorted -and $state.known) { $result.NewItems = @($result.Modules | Where-Object { $_.id -ne $script:LooseModule } | ForEach-Object { $_.items } | ForEach-Object { $_.id } | Where-Object { $_ -notin $state.known }) }
         if (-not $known) { $state.known = @($result.Detected) }
         $state.lastBackup = [DateTime]::UtcNow.ToString('o')
+        $state.lastBackupLocation = $Repository.Location
+        $state.lastStatus = $result.Status
+        $state.lastProblems = @(@($result.Unreadable) + @($result.Modules | Where-Object { $_.status -ne 'ok' } | ForEach-Object { "$($_.id) : $($_['messages'] -join ' ')" }) | Where-Object { $_ })
+        if (-not $state.lastProblems.Count) { $state.lastProblems = $null }
         $state.lastError = $null
         Save-RBState $DataPath $state
         if ($OnProgress) { & $OnProgress (Get-RBText 'backup.maintenance') }
@@ -68,7 +72,9 @@ function Invoke-RBAutomatic {
     <# Point d'entrée de la tâche planifiée. Renvoie le texte à notifier, ou rien si une sauvegarde vient d'avoir lieu. #>
     param([Parameter(Mandatory)][string]$DataPath, [hashtable]$Arguments = @{})
     $state = Get-RBState $DataPath
-    if (-not (Test-RBOlderThan $state.lastBackup ([timespan]::FromHours(1)))) { return }
+    $destination = (Get-RBConfig $DataPath).destination
+    $sameRepo = -not $state.lastBackupLocation -or $state.lastBackupLocation -eq $destination
+    if ($sameRepo -and -not (Test-RBOlderThan $state.lastBackup ([timespan]::FromHours(1)))) { return }
     try {
         $result = Invoke-RBRepositoryBackup -DataPath $DataPath -Automatic @Arguments
         $text = Get-RBText $(if ($result.Status -eq 'complete') { 'auto.done' } else { 'auto.partial' }) $result.Items
@@ -114,21 +120,47 @@ function Set-RBSchedule {
     Si Windows refuse le déclencheur d'ouverture de session à un compte standard, un raccourci dans le dossier Démarrage le remplace.
     #>
     param([string]$Time, [switch]$AtLogOn)
-    Remove-RBSchedule
-    if (-not $Time -and -not $AtLogOn) { return }
-    $definition = New-RBScheduleDefinition -Time $Time -AtLogOn:$AtLogOn
-    try { $null = Register-ScheduledTask -TaskName $script:TaskName @definition -Force -ErrorAction Stop }
-    catch {
-        if (-not $AtLogOn) { throw }
-        if ($Time) {
-            $daily = New-RBScheduleDefinition -Time $Time
-            $null = Register-ScheduledTask -TaskName $script:TaskName @daily -Force -ErrorAction Stop
+    $definition = if ($Time -or $AtLogOn) { New-RBScheduleDefinition -Time $Time -AtLogOn:$AtLogOn } else { $null }
+    $dailyDefinition = if ($Time -and $AtLogOn) { New-RBScheduleDefinition -Time $Time } else { $null }
+    $shortcutPath = Get-RBStartupShortcut
+    $existingTask = Get-ScheduledTask -TaskName $script:TaskName -ErrorAction Ignore
+    $previousTaskXml = if ($existingTask) { Export-ScheduledTask -TaskName $script:TaskName -ErrorAction Stop } else { $null }
+    $previousShortcut = $null
+    if (Test-Path -LiteralPath $shortcutPath) {
+        $old = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
+        $previousShortcut = @{ TargetPath = $old.TargetPath; Arguments = $old.Arguments; WindowStyle = $old.WindowStyle }
+    }
+    if (-not $Time -and -not $AtLogOn) { Remove-RBSchedule; return }
+    try {
+        Remove-RBSchedule
+        try { $null = Register-ScheduledTask -TaskName $script:TaskName @definition -Force -ErrorAction Stop }
+        catch {
+            if (-not $AtLogOn) { throw }
+            if ($dailyDefinition) {
+                $null = Register-ScheduledTask -TaskName $script:TaskName @dailyDefinition -Force -ErrorAction Stop
+            }
+            $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
+            $shortcut.TargetPath = $definition.Action.Execute
+            $shortcut.Arguments = $definition.Action.Arguments
+            $shortcut.WindowStyle = 7
+            $shortcut.Save()
         }
-        $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Get-RBStartupShortcut))
-        $shortcut.TargetPath = $definition.Action.Execute
-        $shortcut.Arguments = $definition.Action.Arguments
-        $shortcut.WindowStyle = 7
-        $shortcut.Save()
+    }
+    catch {
+        $failure = $_
+        try {
+            Remove-RBSchedule
+            if ($previousTaskXml) { $null = Register-ScheduledTask -TaskName $script:TaskName -Xml $previousTaskXml -Force -ErrorAction Stop }
+            if ($previousShortcut) {
+                $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
+                $shortcut.TargetPath = $previousShortcut.TargetPath
+                $shortcut.Arguments = $previousShortcut.Arguments
+                $shortcut.WindowStyle = $previousShortcut.WindowStyle
+                $shortcut.Save()
+            }
+        }
+        catch { Write-Verbose "Impossible de rétablir l'ancienne planification : $_" }
+        throw $failure
     }
 }
 

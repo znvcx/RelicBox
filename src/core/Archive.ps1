@@ -154,34 +154,41 @@ function Write-RBArchive {
     $result = [pscustomobject]@{ Path = $Path; Files = 0; Bytes = [long]0; Unreadable = @() }
     $age = Start-RBProcess age '--encrypt', '--recipient', $Recipient, '--output', $temporary
     $done = $false
+    $gzip = $null
+    $tar = $null
     try {
         $gzip = [IO.Compression.GZipStream]::new($age.StandardInput.BaseStream, [IO.Compression.CompressionLevel]::Optimal, $true)
-        $tar = [System.Formats.Tar.TarWriter]::new($gzip, [System.Formats.Tar.TarEntryFormat]::Pax, $true)
-        foreach ($portable in $Files.Keys) {
-            $source = $null
-            try {
-                $info = [IO.FileInfo]::new($Files[$portable])
-                if ($info.Length -le 64MB) {
-                    # Copie en mémoire : le fichier peut changer de taille pendant la lecture sans abîmer l'archive.
-                    $shared = [IO.FileStream]::new($info.FullName, 'Open', 'Read', 'ReadWrite, Delete')
-                    try { $source = [IO.MemoryStream]::new(); $shared.CopyTo($source); $source.Position = 0 } finally { $shared.Dispose() }
+        try {
+            $tar = [System.Formats.Tar.TarWriter]::new($gzip, [System.Formats.Tar.TarEntryFormat]::Pax, $true)
+            foreach ($portable in $Files.Keys) {
+                $source = $null
+                try {
+                    $info = [IO.FileInfo]::new($Files[$portable])
+                    if ($info.Length -le 64MB) {
+                        # Copie en mémoire : le fichier peut changer de taille pendant la lecture sans abîmer l'archive.
+                        $shared = [IO.FileStream]::new($info.FullName, 'Open', 'Read', 'ReadWrite, Delete')
+                        try { $source = [IO.MemoryStream]::new(); $shared.CopyTo($source); $source.Position = 0 } finally { $shared.Dispose() }
+                    }
+                    else { $source = [IO.FileStream]::new($info.FullName, 'Open', 'Read', 'Read') }
                 }
-                else { $source = [IO.FileStream]::new($info.FullName, 'Open', 'Read', 'Read') }
+                catch { $result.Unreadable += $portable; if ($source) { $source.Dispose() }; continue }
+                try {
+                    Add-RBTarEntry $tar (ConvertTo-RBArchiveName $portable) $source $info.LastWriteTimeUtc
+                    $result.Files++
+                    $result.Bytes += $source.Length
+                }
+                finally { $source.Dispose() }
             }
-            catch { $result.Unreadable += $portable; if ($source) { $source.Dispose() }; continue }
-            try {
-                Add-RBTarEntry $tar (ConvertTo-RBArchiveName $portable) $source $info.LastWriteTimeUtc
-                $result.Files++
-                $result.Bytes += $source.Length
-            }
-            finally { $source.Dispose() }
+            if ($result.Unreadable) { $Manifest.status = 'partial' }
+            $json = $Manifest | ConvertTo-Json -Depth 30
+            $null = Test-Json -Json $json -SchemaFile (Join-Path $script:RepoRoot 'schemas/manifest.schema.json') -ErrorAction Stop
+            Add-RBTarEntry $tar 'manifest.json' ([IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($json)))
         }
-        if ($result.Unreadable) { $Manifest.status = 'partial' }
-        $json = $Manifest | ConvertTo-Json -Depth 30
-        $null = Test-Json -Json $json -SchemaFile (Join-Path $script:RepoRoot 'schemas/manifest.schema.json') -ErrorAction Stop
-        Add-RBTarEntry $tar 'manifest.json' ([IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($json)))
-        $tar.Dispose()
-        $gzip.Dispose()
+        finally {
+            if ($tar) { try { $tar.Dispose() } catch { Write-Verbose "$_" } }
+        }
+        try { $gzip.Dispose() } catch { Write-Verbose "$_" }
+        $gzip = $null
         $age.StandardInput.Close()
         $message = $age.StandardError.ReadToEnd()
         $age.WaitForExit()
@@ -190,9 +197,10 @@ function Write-RBArchive {
         $done = $true
     }
     finally {
-        if (-not $age.HasExited) { $age.Kill() ; $age.WaitForExit() }
+        if ($gzip) { try { $gzip.Dispose() } catch { Write-Verbose "$_" } }
+        if (-not $age.HasExited) { try { $age.Kill(); $age.WaitForExit() } catch { Write-Verbose "$_" } }
         $age.Dispose()
-        if (-not $done -and (Test-Path -LiteralPath $temporary)) { Remove-Item -LiteralPath $temporary }
+        if (-not $done -and (Test-Path -LiteralPath $temporary)) { Remove-Item -LiteralPath $temporary -ErrorAction Ignore }
     }
     $result
 }
@@ -244,7 +252,10 @@ function Read-RBArchiveStream {
         if ($failure -and $age.ExitCode -le 0) { throw $failure }
         if ($age.ExitCode -ne 0) { throw (Get-RBText 'archive.damaged' (Protect-RBText $message.Trim())) }
     }
-    finally { $age.Dispose() }
+    finally {
+        if (-not $age.HasExited) { try { $age.Kill() } catch { Write-Verbose "$_" } }
+        $age.Dispose()
+    }
 }
 
 function Open-RBArchive {

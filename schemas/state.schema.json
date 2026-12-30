@@ -19,6 +19,24 @@
         { "type": "null" }
       ]
     },
+    "lastBackupLocation": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "null" }
+      ]
+    },
+    "lastStatus": {
+      "oneOf": [
+        { "type": "string", "enum": ["complete", "partial"] },
+        { "type": "null" }
+      ]
+    },
+    "lastProblems": {
+      "oneOf": [
+        { "type": "array", "items": { "type": "string" } },
+        { "type": "null" }
+      ]
+    },
     "lastMaintenance": {
       "oneOf": [
         { "type": "string", "minLength": 1 },

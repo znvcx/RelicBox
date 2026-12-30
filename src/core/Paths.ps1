@@ -31,16 +31,19 @@ namespace RelicBox {
             return stats;
         }
 
-        public static string[] List(string path, string[] excludedDirectories) {
+        public static IEnumerable<string> Enumerate(string path, string[] excludedDirectories) {
             var excluded = new HashSet<string>(excludedDirectories, StringComparer.OrdinalIgnoreCase);
             var options = new EnumerationOptions {
                 IgnoreInaccessible = true, RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint
             };
-            var files = new FileSystemEnumerable<string>(path, (ref FileSystemEntry e) => e.ToFullPath(), options) {
+            return new FileSystemEnumerable<string>(path, (ref FileSystemEntry e) => e.ToFullPath(), options) {
                 ShouldIncludePredicate = (ref FileSystemEntry e) => !e.IsDirectory,
                 ShouldRecursePredicate = (ref FileSystemEntry e) => !excluded.Contains(e.FileName.ToString())
             };
-            var list = new List<string>(files);
+        }
+
+        public static string[] List(string path, string[] excludedDirectories) {
+            var list = new List<string>(Enumerate(path, excludedDirectories));
             list.Sort(StringComparer.OrdinalIgnoreCase);
             return list.ToArray();
         }

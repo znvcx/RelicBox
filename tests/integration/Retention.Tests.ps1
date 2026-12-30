@@ -51,8 +51,10 @@ Describe 'Sauvegardes suivantes' {
         (Open-RBSnapshot $depot (Get-RBSnapshot $depot)[0].Id).Files.Count | Should -Be $first.Files
     }
     It 'ne touche pas aux sauvegardes d''un autre compte' {
+        $bob = New-Account 'bob'
+        Set-Content (Join-Path $bob.Roots.UserProfile '.gitconfig') 'bob'
         Save-RBConfig (Get-Data 'bob') @{ recipient = Get-RBRecipient $key; destination = $location; include = @(); exclude = @() }
-        $null = Invoke-RBRepositoryBackup -DataPath (Get-Data 'bob') -Context (New-Account 'bob') -Module $modules
+        $null = Invoke-RBRepositoryBackup -DataPath (Get-Data 'bob') -Context $bob -Module $modules
         @(Get-RBSnapshot $depot) | Should -HaveCount 3
     }
 }

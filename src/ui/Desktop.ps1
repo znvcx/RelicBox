@@ -28,9 +28,17 @@ function Set-RBPrivateClipboard {
 }
 
 function Clear-RBClipboard {
+    param([string]$Secret)
     try {
         Add-Type -AssemblyName System.Windows.Forms
+        if ($Secret -and -not ([Windows.Forms.Clipboard]::ContainsText() -and [Windows.Forms.Clipboard]::GetText().Contains($Secret))) {
+            return $true
+        }
         [Windows.Forms.Clipboard]::Clear()
+        return (-not $Secret -or -not ([Windows.Forms.Clipboard]::ContainsText() -and [Windows.Forms.Clipboard]::GetText().Contains($Secret)))
     }
-    catch { Write-Verbose "$_" }
+    catch {
+        Write-Verbose "$_"
+        return $false
+    }
 }

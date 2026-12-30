@@ -323,7 +323,7 @@ Describe 'Schémas config/state et workflows partagés' {
     It 'valide config.schema.json et state.schema.json' {
         '{"recipient":null,"destination":"E:\\RelicBox","retention":{"daily":7,"weekly":4,"monthly":6},"include":[],"exclude":[],"sorted":true,"private":false}' |
             Test-Json -SchemaFile "$repo/schemas/config.schema.json" | Should -BeTrue
-        '{"known":["dotfiles:.gitconfig"],"lastBackup":"2026-12-29T10:00:00Z","lastMaintenance":null,"lastError":null}' |
+        '{"known":["dotfiles:.gitconfig"],"lastBackup":"2026-12-29T10:00:00Z","lastBackupLocation":"E:\\RelicBox","lastStatus":"partial","lastProblems":["mod : erreur"],"lastMaintenance":null,"lastError":null}' |
             Test-Json -SchemaFile "$repo/schemas/state.schema.json" | Should -BeTrue
         '{"inconnu":1}' | Test-Json -SchemaFile "$repo/schemas/config.schema.json" -ErrorAction Ignore | Should -BeFalse
         '{"inconnu":1}' | Test-Json -SchemaFile "$repo/schemas/state.schema.json" -ErrorAction Ignore | Should -BeFalse
@@ -394,5 +394,96 @@ Describe 'Google Drive (Connect-RBDrive)' {
         finally {
             if ($prev) { [RelicBox.Credentials]::Write('RelicBox:rclone', $prev) }
         }
+    }
+
+    It 'préserve la configuration et l''identifiant précédents si une reconnexion échoue' {
+        $dir = New-Item -ItemType Directory "$TestDrive\drive-reconnect-fail" -Force
+        $conf = Join-Path $dir 'rclone.conf'
+        Set-Content -LiteralPath $conf -Value 'ANCIENNE_CONFIG_CHIFFREE' -Encoding utf8NoBOM
+        $prev = [RelicBox.Credentials]::Read('RelicBox:rclone')
+        [RelicBox.Credentials]::Write('RelicBox:rclone', 'ancien-mot-de-passe')
+        try {
+            InModuleScope RelicBox -Parameters @{ Dir = $dir.FullName } {
+                Mock Invoke-RBTool {
+                    param($Tool, $Arguments, $Environment)
+                    if ($Arguments -contains 'touch') {
+                        Set-Content -LiteralPath $Environment.RCLONE_CONFIG -Value '' -Encoding utf8NoBOM
+                        return [pscustomobject]@{ ExitCode = 0; Output = ''; Error = '' }
+                    }
+                    if ($Arguments -contains 'encryption') {
+                        Set-Content -LiteralPath $Environment.RCLONE_CONFIG -Value 'RCLONE_ENCRYPT_V0:' -Encoding utf8NoBOM
+                        return [pscustomobject]@{ ExitCode = 0; Output = ''; Error = '' }
+                    }
+                    [pscustomobject]@{ ExitCode = 1; Output = ''; Error = 'échec réseau' }
+                }
+                { Connect-RBDrive $Dir } | Should -Throw '*échec réseau*'
+                (Get-Content -LiteralPath (Join-Path $Dir 'rclone.conf') -Raw).Trim() | Should -Be 'ANCIENNE_CONFIG_CHIFFREE'
+                [RelicBox.Credentials]::Read('RelicBox:rclone') | Should -Be 'ancien-mot-de-passe'
+            }
+        }
+        finally {
+            if ($prev) { [RelicBox.Credentials]::Write('RelicBox:rclone', $prev) }
+            else { [RelicBox.Credentials]::Delete('RelicBox:rclone') }
+        }
+    }
+}
+
+Describe 'Correctifs issues #16-#29' {
+    It 'Enumerate ignore les caches et les jonctions sans trier' {
+        $d = New-Item -ItemType Directory "$TestDrive\enum\sub" -Force
+        $null = New-Item -ItemType Directory "$TestDrive\enum\node_modules", "$TestDrive\enum-ailleurs"
+        [IO.File]::WriteAllText("$TestDrive\enum\sub\a.txt", 'ok')
+        [IO.File]::WriteAllText("$TestDrive\enum\node_modules\b.txt", 'skip')
+        [IO.File]::WriteAllText("$TestDrive\enum-ailleurs\c.txt", 'skip')
+        $null = New-Item -ItemType Junction "$TestDrive\enum\lien" -Target "$TestDrive\enum-ailleurs"
+        $found = @([RelicBox.Disk]::Enumerate("$TestDrive\enum", [string[]]@('node_modules')))
+        $found.Count | Should -Be 1
+        $found[0] | Should -Match 'a\.txt$'
+    }
+
+    It 'New-RBBackup refuse de publier un manifeste vide' {
+        $src = New-Item -ItemType Directory "$TestDrive\empty-backup" -Force
+        $ctx = New-RBContext -Roots @{ UserProfile = $src.FullName }
+        $m = New-TestModule 'vide-mod' 'function Detect { param($Context) }; function Collect { param($Context, $Items) }'
+        $key = New-RBRecoveryKey
+        $archivePath = "$TestDrive\vide.relicbox.age"
+        { New-RBBackup -Module @($m) -Config @{ recipient = (Get-RBRecipient $key); include = @(); exclude = @() } -ProfileId ([guid]::NewGuid().ToString()) -Path $archivePath -Context $ctx } |
+            Should -Throw '*Cochez au moins un élément*'
+        Test-Path -LiteralPath $archivePath | Should -BeFalse
+    }
+
+    It 'Connect-RBRepository propage un dépôt verrouillé au lieu de recréer un mot de passe' {
+        $loc = Join-Path $TestDrive 'repo-locked'
+        $data = Join-Path $TestDrive 'data-locked'
+        $key = New-RBRecoveryKey
+        $credName = InModuleScope RelicBox -Parameters @{ Loc = $loc } { Get-RBCredentialName $Loc }
+        $prev = [RelicBox.Credentials]::Read($credName)
+        [RelicBox.Credentials]::Write($credName, 'stored-pass')
+        try {
+            InModuleScope RelicBox -Parameters @{ Loc = $loc; Key = $key; Data = $data } {
+                Mock Invoke-RBRestic {
+                    param($Repository, $Arguments, $InputText, $Password, $Accept)
+                    if ($Password -eq 'stored-pass') { throw (Get-RBText 'repo.failed' (Get-RBText 'repo.locked')) }
+                    if ($Arguments -contains 'add') { throw 'ne doit pas ajouter de mot de passe' }
+                    [pscustomobject]@{ ExitCode = 0; Output = ''; Error = '' }
+                }
+                { Connect-RBRepository $Loc $Key $Data } | Should -Throw '*déjà utilisée*'
+            }
+        }
+        finally {
+            if ($prev) { [RelicBox.Credentials]::Write($credName, $prev) }
+            else { [RelicBox.Credentials]::Delete($credName) }
+        }
+    }
+
+    It 'Save-RBRestoreReport consigne le destinataire de la copie d''annulation sans clé secrète' {
+        $dir = Join-Path $TestDrive 'report-undo'
+        $key = New-RBRecoveryKey
+        $recipient = Get-RBRecipient $key
+        $report = Save-RBRestoreReport -DataPath $dir -Stamp '2026-12-30_120000' -ArchivePath 'depot' -Rows @() -UndoPath "$dir\undo.relicbox.age" -UndoRecipient $recipient
+        $report.Text | Should -Match ([regex]::Escape($recipient))
+        $report.Text | Should -Not -Match 'AGE-SECRET-KEY-'
+        $json = Get-Content -LiteralPath $report.JsonPath -Raw | ConvertFrom-Json
+        $json.undoRecipient | Should -Be $recipient
     }
 }

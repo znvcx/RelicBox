@@ -274,6 +274,7 @@ Add-Click $ui.SourceArchive {
     if ($dialog.ShowDialog($ui.Window)) { $ui.SourcePath.Text = $dialog.FileName }
 }
 Add-Click $ui.SourceDrive {
+    if (-not (Confirm-Rclone)) { return }
     Start-Work (Get-RBText 'ui.dest.driveWait') {
         try { $null = Get-RBRcloneEnvironment $dataPath; if (Test-Path -LiteralPath (Join-Path $dataPath 'rclone.conf')) { return 'rclone:relicbox-drive:RelicBox' } } catch { }
         Connect-RBDrive $dataPath

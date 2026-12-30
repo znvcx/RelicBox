@@ -5,7 +5,8 @@
     <StackPanel x:Name="Step1">
       <TextBlock TextWrapping="Wrap" Text="{{ui.key.step1}}" Margin="0,0,0,12"/>
       <TextBox x:Name="KeyBox" IsReadOnly="True" TextWrapping="Wrap" Height="110" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" FontFamily="Consolas" AutomationProperties.Name="{{ui.key.label}}"/>
-      <TextBlock TextWrapping="Wrap" Text="{{ui.key.warning}}" Margin="0,12,0,16"/>
+      <TextBlock TextWrapping="Wrap" Text="{{ui.key.warning}}" Margin="0,12,0,12"/>
+      <TextBlock x:Name="Step1Problem" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/>
       <DockPanel LastChildFill="False">
         <Button x:Name="CopyButton" Content="{{ui.key.copy}}"/>
         <Button x:Name="NextButton" DockPanel.Dock="Right" Content="{{ui.key.saved}}" Style="{DynamicResource AccentButtonStyle}"/>

@@ -23,7 +23,8 @@ function Update-Setup {
     $config = Get-RBConfig $DataPath
     $state = Get-RBState $DataPath
     if (-not $app.Schedule) { $app.Schedule = & $app.GetSchedule }
-    $last = if ($state.lastBackup) { ([datetime]::Parse($state.lastBackup, [cultureinfo]::InvariantCulture)).ToLocalTime() }
+    $sameRepo = -not $state.lastBackupLocation -or $state.lastBackupLocation -eq $config.destination
+    $last = if ($sameRepo -and $state.lastBackup) { ([datetime]::Parse($state.lastBackup, [cultureinfo]::InvariantCulture)).ToLocalTime() }
     $app.LastBackup = $last
 
     $key = New-Setting (Get-RBText 'ui.key.title') (Get-RBText $(if ($config.recipient) { 'ui.row.keyReady' } else { 'ui.row.missing' })) 'key'
@@ -52,6 +53,11 @@ function Update-Setup {
         $date = if ($last) { Get-RBText 'ui.backup.last' $last.ToString('dd.MM.yyyy HH:mm') }
         if ($state.lastError) { $ui.HomeTitle.Text = Get-RBText 'ui.home.failed'; $ui.HomeText.Text = (@((Get-RBText 'ui.backup.lastError' $state.lastError), $date) | Where-Object { $_ }) -join "`n" }
         elseif (-not $last) { $ui.HomeTitle.Text = Get-RBText 'ui.home.never'; $ui.HomeText.Text = Get-RBText 'ui.home.neverText' }
+        elseif ($state.lastStatus -eq 'partial') {
+            $ui.HomeTitle.Text = Get-RBText 'ui.home.partial'
+            $omissions = if ($state.lastProblems) { (Get-RBText 'ui.backup.problems') + ' ' + (@($state.lastProblems) -join ' ; ') }
+            $ui.HomeText.Text = (@($date, $omissions) | Where-Object { $_ }) -join "`n"
+        }
         elseif (([datetime]::Now - $last).TotalDays -ge 14) { $ui.HomeTitle.Text = Get-RBText 'ui.home.old'; $ui.HomeText.Text = $date }
         else { $ui.HomeTitle.Text = Get-RBText 'ui.home.saved'; $ui.HomeText.Text = $date }
     }
@@ -204,6 +210,7 @@ function Start-Backup([string]$ArchivePath) {
     }
     if (-not $config.recipient -and -not (New-Key)) { return }
     if (-not $ArchivePath -and -not (Get-RBConfig $DataPath).destination) { Show-Step 'destination'; return }
+    if ($reviewed -and -not ($app.Rows | Where-Object IsSelected)) { throw (Get-RBText 'ui.restore.nothingSelected') }
     Save-Selection
     $app.ToArchive = [bool]$ArchivePath
     Start-Work (Get-RBText 'ui.backup.running') {
@@ -295,6 +302,7 @@ function Set-Destination {
         $home_ = [Environment]::GetFolderPath('UserProfile') + '\'
         if ("$path\".StartsWith($home_, [StringComparison]::OrdinalIgnoreCase) -and -not (& $app.Confirm (Get-RBText 'ui.dest.insideProfile'))) { return }
     }
+    if ($drive -and -not (Confirm-Rclone)) { return }
     if (-not $app.Identity) {
         $answer = & $app.AskKey
         if (-not $answer) { return }
@@ -335,6 +343,6 @@ function Save-Schedule {
     $time = Get-WantedTime
     if ($ui.Daily.IsChecked -and $time -notmatch '^([01]\d|2[0-3]):[0-5]\d$') { throw (Get-RBText 'ui.schedule.badTime') }
     if (($time -or $ui.AtLogOn.IsChecked) -and -not (Get-RBConfig $DataPath).destination) { Show-Step 'destination'; throw (Get-RBText 'ui.setup.destination') }
-    & $app.SetSchedule $time ([bool]$ui.AtLogOn.IsChecked)
-    $app.Schedule = & $app.GetSchedule
+    try { & $app.SetSchedule $time ([bool]$ui.AtLogOn.IsChecked) }
+    finally { $app.Schedule = & $app.GetSchedule }
 }

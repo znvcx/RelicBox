@@ -1,4 +1,4 @@
-# Repérage des secrets et expurgation des messages.
+﻿# Repérage des secrets et expurgation des messages.
 
 $script:SecretNamePattern = '(?i)(pass(word|wd|phrase)?|secret|token|credential|api_?key|access_?key|private_?key|(^|_)(key|pat|pwd|auth)$|connection_?string|_dsn$)'
 $script:SecretTextPattern = @(
@@ -29,7 +29,7 @@ function Test-RBSecretText {
 function Test-RBSecretFolder {
     <# Vrai si un fichier du dossier porte un nom de secret, ou si un petit fichier de réglages en contient un. #>
     param([Parameter(Mandatory)][string]$Path)
-    foreach ($file in [RelicBox.Disk]::List($Path, $script:ExcludedDirectories)) {
+    foreach ($file in [RelicBox.Disk]::Enumerate($Path, $script:ExcludedDirectories)) {
         $info = [IO.FileInfo]::new([IO.Path]::Combine($Path, $file))
         if ($info.Extension -notin '.json', '.ini', '.toml', '.yaml', '.yml', '.conf', '.cfg', '.config', '.env', '.xml', '.txt', '.key', '.pem', '') { continue }
         if (Test-RBSecretName $info.BaseName) { return $true }

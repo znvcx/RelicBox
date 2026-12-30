@@ -107,7 +107,8 @@ function Save-RBRestoreReport {
         [Parameter(Mandatory)][string]$ArchivePath,
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Rows,
         [string[]]$Missing = @(),
-        [string]$UndoPath
+        [string]$UndoPath,
+        [string]$UndoRecipient
     )
     $lines = @(
         foreach ($name in 'failed', 'manual', 'done', 'skipped') {
@@ -118,7 +119,11 @@ function Save-RBRestoreReport {
             ''
         }
         if ($Missing) { Get-RBText 'cli.notInPlace' ($Missing -join ', '); '' }
-        if ($UndoPath) { Get-RBText 'cli.undoSaved' $UndoPath; '' }
+        if ($UndoPath) {
+            Get-RBText 'cli.undoSaved' $UndoPath
+            if ($UndoRecipient) { Get-RBText 'cli.undoRecipient' $UndoRecipient }
+            ''
+        }
         Get-RBText 'cli.signOut'
     )
     $dir = Join-Path $DataPath 'reports'
@@ -126,7 +131,7 @@ function Save-RBRestoreReport {
     $textPath = Join-Path $dir "$Stamp.txt"
     $jsonPath = Join-Path $dir "$Stamp.json"
     $lines | Set-Content -LiteralPath $textPath -Encoding utf8NoBOM
-    [ordered]@{ archive = $ArchivePath; operations = @($Rows); missing = @($Missing); undo = $UndoPath } |
+    [ordered]@{ archive = $ArchivePath; operations = @($Rows); missing = @($Missing); undo = $UndoPath; undoRecipient = $UndoRecipient } |
         ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $jsonPath -Encoding utf8NoBOM
     [pscustomobject]@{
         Text     = ($lines -join "`r`n").TrimEnd()

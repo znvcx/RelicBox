@@ -11,11 +11,18 @@ function Update-Path {
         "$local\Microsoft\WindowsApps", "$local\Microsoft\WinGet\Links", "$root\bin") -join ';'
 }
 function Find-Shell {
-    foreach ($path in "$local\Microsoft\WindowsApps\pwsh.exe", "$env:ProgramFiles\PowerShell\7\pwsh.exe") {
-        if (Test-Path -LiteralPath $path) {
-            $version = & $path -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
-            if ($version -match '^(\d+\.\d+)' -and [version]$Matches[1] -ge [version]'7.5') { return $path }
+    $candidates = @(
+        "$local\Microsoft\WindowsApps\pwsh.exe"
+        "$env:ProgramFiles\PowerShell\7\pwsh.exe"
+        @(Get-Command pwsh -All -CommandType Application -ErrorAction SilentlyContinue | ForEach-Object Source)
+    ) | Where-Object { $_ } | Select-Object -Unique
+    foreach ($path in $candidates) {
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+        try {
+            $version = & $path -NoProfile -Command '$PSVersionTable.PSVersion.ToString()' 2>$null
+            if ($LASTEXITCODE -eq 0 -and $version -match '^(\d+\.\d+)' -and [version]$Matches[1] -ge [version]'7.5') { return $path }
         }
+        catch { continue }
     }
 }
 function Test-Tool([string]$Name) {
@@ -26,7 +33,6 @@ function Get-Missing {
     if (-not (Find-Shell)) { [pscustomobject]@{ Name = 'PowerShell 7'; Id = 'Microsoft.PowerShell' } }
     if (-not (Test-Tool 'age-keygen')) { [pscustomobject]@{ Name = 'age (chiffrement)'; Id = 'FiloSottile.age' } }
     if (-not (Test-Tool 'restic')) { [pscustomobject]@{ Name = 'restic (sauvegarde)'; Id = 'restic.restic' } }
-    if (-not (Test-Tool 'rclone')) { [pscustomobject]@{ Name = 'rclone (Google Drive)'; Id = 'Rclone.Rclone' } }
 }
 
 try {
@@ -41,13 +47,21 @@ try {
             Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe
             Update-Path
         }
+        $exitCodes = @{}
         foreach ($tool in $missing) {
             Write-Host "Installation : $($tool.Name)"
             winget install --id $tool.Id --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+            $exitCodes[$tool.Id] = $LASTEXITCODE
         }
         Update-Path
         $missing = @(Get-Missing)
-        if ($missing) { throw "Installation incomplète. Il manque : $($missing.Name -join ', ')." }
+        if ($missing) {
+            $details = @($missing | ForEach-Object {
+                $code = $exitCodes[$_.Id]
+                if ($null -ne $code -and $code -ne 0) { "$($_.Name) (code $code)" } else { $_.Name }
+            })
+            throw "Installation incomplète. Il manque : $($details -join ', ')."
+        }
     }
     Start-Process (Find-Shell) -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSScriptRoot\Launch.ps1`""
 }

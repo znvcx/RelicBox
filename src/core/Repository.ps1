@@ -54,31 +54,47 @@ function Connect-RBDrive {
     param([Parameter(Mandatory)][string]$DataPath)
     $null = New-Item -ItemType Directory -Path $DataPath -Force
     $file = Join-Path $DataPath 'rclone.conf'
-    if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
+    $temp = "$file.new.$([guid]::NewGuid().ToString('N'))"
+    $backup = "$file.bak.$([guid]::NewGuid().ToString('N'))"
+    $previousPassword = [RelicBox.Credentials]::Read('RelicBox:rclone')
+    $hadConfig = Test-Path -LiteralPath $file
     $password = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-    $setup = @{ RCLONE_CONFIG = $file; RELICBOX_RCLONE = $password }
+    $setup = @{ RCLONE_CONFIG = $temp; RELICBOX_RCLONE = $password }
+    $tempEnv = @{ RCLONE_CONFIG = $temp; RCLONE_CONFIG_PASS = $password }
+    $replaced = $false
+    $credUpdated = $false
     $done = $false
-    $credWritten = $false
     try {
         $touch = Invoke-RBTool rclone 'config', 'touch' $setup
         if ($touch.ExitCode -ne 0) { throw (Get-RBText 'drive.encryptionFailed') }
         $result = Invoke-RBTool rclone 'config', 'encryption', 'set', '--password-command', 'cmd /c echo %RELICBOX_RCLONE%' $setup
-        if ($result.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $file) -or (Get-Content -LiteralPath $file -Raw) -notmatch 'RCLONE_ENCRYPT') {
+        if ($result.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $temp) -or (Get-Content -LiteralPath $temp -Raw) -notmatch 'RCLONE_ENCRYPT') {
             throw (Get-RBText 'drive.encryptionFailed')
         }
-        [RelicBox.Credentials]::Write('RelicBox:rclone', $password)
-        $credWritten = $true
-        $result = Invoke-RBTool rclone 'config', 'create', 'relicbox-drive', 'drive', 'scope=drive.file' (Get-RBRcloneEnvironment $DataPath) -TimeoutSeconds 180
-        if ($result.ExitCode -eq 0) { $result = Invoke-RBTool rclone 'lsd', 'relicbox-drive:', '--max-depth', '1' (Get-RBRcloneEnvironment $DataPath) }
+        $result = Invoke-RBTool rclone 'config', 'create', 'relicbox-drive', 'drive', 'scope=drive.file' $tempEnv -TimeoutSeconds 180
+        if ($result.ExitCode -eq 0) { $result = Invoke-RBTool rclone 'lsd', 'relicbox-drive:', '--max-depth', '1' $tempEnv }
         if ($result.ExitCode -ne 0) { throw (Get-RBText 'drive.failed' (Protect-RBText (($result.Error.Trim() -split "`n")[-1]))) }
+        if ($hadConfig) { Move-Item -LiteralPath $file -Destination $backup -Force -ErrorAction Stop }
+        Move-Item -LiteralPath $temp -Destination $file -Force -ErrorAction Stop
+        $replaced = $true
+        [RelicBox.Credentials]::Write('RelicBox:rclone', $password)
+        $credUpdated = $true
         $done = $true
         $script:DriveLocation
     }
     finally {
         if (-not $done) {
-            if ($credWritten) { [RelicBox.Credentials]::Delete('RelicBox:rclone') }
-            if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -ErrorAction Ignore }
+            if ($credUpdated) {
+                if ($previousPassword) { [RelicBox.Credentials]::Write('RelicBox:rclone', $previousPassword) }
+                else { [RelicBox.Credentials]::Delete('RelicBox:rclone') }
+            }
+            if ($replaced) {
+                if (Test-Path -LiteralPath $backup) { Move-Item -LiteralPath $backup -Destination $file -Force -ErrorAction Ignore }
+                elseif (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -ErrorAction Ignore }
+            }
+            if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -ErrorAction Ignore }
         }
+        if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -ErrorAction Ignore }
     }
 }
 
@@ -152,7 +168,10 @@ function Connect-RBRepository {
         $stored = [RelicBox.Credentials]::Read($name)
         if ($stored) {
             try { $null = Invoke-RBRestic $repository 'cat', 'config', '--no-lock' -Password $stored; $repository.Password = $stored; return $repository }
-            catch { Write-Verbose 'Mot de passe enregistré périmé : un nouveau est créé.' }
+            catch {
+                if ($_.Exception.Message -ne (Get-RBText 'archive.wrongKey')) { throw }
+                Write-Verbose 'Mot de passe enregistré périmé : un nouveau est créé.'
+            }
         }
         $password = New-RBPassword
         $null = Invoke-RBRestic $repository 'key', 'add' -InputText "$password`n"
@@ -195,7 +214,7 @@ function Write-RBSnapshot {
     $Manifest.storage = [ordered]@{ engine = 'restic'; filesSnapshot = $snapshot }
     $json = $Manifest | ConvertTo-Json -Depth 30
     $null = Test-Json -Json $json -SchemaFile (Join-Path $script:RepoRoot 'schemas/manifest.schema.json') -ErrorAction Stop
-    $manifestTags = "$tags,kind:manifest" + $(if ($snapshot) { ",files:$snapshot" })
+    $manifestTags = "$tags,kind:manifest,status:$($Manifest.status)" + $(if ($snapshot) { ",files:$snapshot" })
     $null = Invoke-RBRestic $Repository (@('backup', '--stdin', '--stdin-filename', '/manifest.json') + $common + $manifestTags) -InputText $json
     $result
 }
@@ -210,6 +229,7 @@ function Get-RBSnapshot {
             PSTypeName = 'RelicBox.Snapshot'; Id = $_.id; Time = ([datetime]$_.time).ToLocalTime(); Machine = $_.hostname
             User = ("$($_.PSObject.Properties['username']?.Value)" -split '\\')[-1]
             Files = @($_.tags | Where-Object { $_ -like 'files:*' } | ForEach-Object { $_.Substring(6) }) | Select-Object -First 1
+            Status = @($_.tags | Where-Object { $_ -like 'status:*' } | ForEach-Object { $_.Substring(7) }) | Select-Object -First 1
         }
     } | Sort-Object Time -Descending
 }
@@ -238,7 +258,10 @@ function Read-RBSnapshotStream {
         if ($failure -and $process.ExitCode -le 0) { throw $failure }
         if ($process.ExitCode -ne 0) { throw (Get-RBText 'repo.failed' (Protect-RBText $errors.GetAwaiter().GetResult().Trim())) }
     }
-    finally { $process.Dispose() }
+    finally {
+        if (-not $process.HasExited) { try { $process.Kill() } catch { Write-Verbose "$_" } }
+        $process.Dispose()
+    }
 }
 
 function Open-RBSnapshot {

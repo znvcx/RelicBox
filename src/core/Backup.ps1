@@ -113,10 +113,12 @@ function New-RBBackup {
             [ordered]@{ id = $id; name = $name; sensitive = $true; entries = @($entry) }
         })
     if ($loose) { $manifest.modules += [ordered]@{ id = $script:LooseModule; version = $script:CoreVersion; dataVersion = 1; status = 'ok'; items = $loose } }
+    $collectedCount = @($manifest.modules | ForEach-Object { $_.items }).Count
+    if (-not $collectedCount) { throw (Get-RBText 'ui.restore.nothingSelected') }
     if ($OnProgress) { & $OnProgress (Get-RBText 'backup.writing') }
     $result = if ($Repository) { Write-RBSnapshot $manifest $files $Repository } else { Write-RBArchive $manifest $files $Config.recipient $Path -Replace:$Replace }
     $result | Add-Member -NotePropertyMembers @{
-        Items = @($manifest.modules | ForEach-Object { $_.items }).Count; Status = $manifest.status; Modules = $manifest.modules
+        Items = $collectedCount; Status = $manifest.status; Modules = $manifest.modules
         Detected = $detectedIds; NewItems = $newItems
     }
     Write-RBLog 'backup' @{ runId = $manifest.runId; status = $manifest.status; items = $result.Items; files = $result.Files; unreadable = $result.Unreadable.Count }
