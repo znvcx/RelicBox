@@ -104,10 +104,11 @@ function Set-RBRegistryValue {
 function Write-RBRestoredFile {
     <# Écrit à côté, contrôle l'empreinte, puis remplace d'un coup : jamais de fichier à moitié écrit. #>
     param([Parameter(Mandatory)][IO.Stream]$Content, [Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Sha256, [DateTimeOffset]$Modified)
-    $null = New-Item -ItemType Directory -Path (Split-Path $Path) -Force -ErrorAction Stop
-    $temporary = "$Path.relicbox-tmp"
+    $folder = Split-Path $Path
+    $null = New-Item -ItemType Directory -Path $folder -Force -ErrorAction Stop
+    $temporary = Join-Path $folder "$([IO.Path]::GetRandomFileName()).relicbox-tmp"
+    $output = [IO.File]::Open($temporary, [IO.FileMode]::CreateNew)
     try {
-        $output = [IO.File]::Create($temporary)
         try { $Content.CopyTo($output) } finally { $output.Dispose() }
         if ((Get-FileHash -LiteralPath $temporary -Algorithm SHA256 -ErrorAction Stop).Hash -ne $Sha256) { throw (Get-RBText 'archive.damaged' $Path) }
         [IO.File]::SetLastWriteTimeUtc($temporary, $Modified.UtcDateTime)

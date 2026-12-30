@@ -201,9 +201,11 @@ Describe 'Configuration' {
 }
 
 Describe 'Restauration de fichiers' {
-    It 'préserve le fichier existant si l''empreinte ne correspond pas' {
+    It 'préserve la cible et le fichier voisin si l''empreinte ne correspond pas' {
         $path = Join-Path $TestDrive 'reglages.ini'
         Set-Content -LiteralPath $path -Value 'réglages existants' -NoNewline
+        $neighbor = "$path.relicbox-tmp"
+        Set-Content -LiteralPath $neighbor -Value 'autre fichier' -NoNewline
         $expectedHash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
 
         InModuleScope RelicBox -Parameters @{ Path = $path; ExpectedHash = $expectedHash } {
@@ -216,7 +218,8 @@ Describe 'Restauration de fichiers' {
         }
 
         Get-Content -LiteralPath $path -Raw | Should -BeExactly 'réglages existants'
-        "$path.relicbox-tmp" | Should -Not -Exist
+        Get-Content -LiteralPath $neighbor -Raw | Should -BeExactly 'autre fichier'
+        @(Get-ChildItem -LiteralPath $TestDrive -Filter '*.relicbox-tmp' -File).FullName | Should -Be $neighbor
     }
 }
 
