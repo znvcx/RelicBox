@@ -152,9 +152,9 @@
         </ItemsControl>
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}" x:Name="StepTitle" Focusable="True" FocusVisualStyle="{x:Null}" AutomationProperties.HeadingLevel="Level1"/>
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" x:Name="StepHint" MaxWidth="820" HorizontalAlignment="Left"/>
-        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False" KeyboardNavigation.TabNavigation="Local">
-          <Button x:Name="BackButton" Content="{{ui.back}}" TabIndex="0"/>
-          <Button x:Name="NextButton" DockPanel.Dock="Right" Style="{DynamicResource AccentButtonStyle}" MinWidth="120" TabIndex="1"/>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+          <Button x:Name="BackButton" Content="{{ui.back}}"/>
+          <Button x:Name="NextButton" DockPanel.Dock="Right" Style="{DynamicResource AccentButtonStyle}" MinWidth="120"/>
         </DockPanel>
         <Grid x:Name="Steps">
           <!-- Sauvegarde : éléments -->
@@ -184,12 +184,13 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="290"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <ListBox x:Name="Categories" AutomationProperties.Name="{{ui.backup.categories}}" Margin="0,0,12,0" DisplayMemberPath="Label"/>
             <DockPanel Grid.Column="1">
-              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" KeyboardNavigation.TabNavigation="Local">
-                <Button x:Name="SelectNoneButton" DockPanel.Dock="Right" Content="{{ui.none}}" Margin="8,0,0,0" TabIndex="2"/>
-                <Button x:Name="SelectAllButton" DockPanel.Dock="Right" Content="{{ui.all}}" Margin="8,0,0,0" TabIndex="1"/>
+              <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <TextBlock Text="{{ui.search}}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <TextBox x:Name="Search" AutomationProperties.Name="{{ui.search}}" TabIndex="0"/>
-              </DockPanel>
+                <TextBox x:Name="Search" Grid.Column="1" AutomationProperties.Name="{{ui.search}}"/>
+                <Button x:Name="SelectAllButton" Grid.Column="2" Content="{{ui.all}}" Margin="8,0,0,0"/>
+                <Button x:Name="SelectNoneButton" Grid.Column="3" Content="{{ui.none}}" Margin="8,0,0,0"/>
+              </Grid>
               <TextBlock x:Name="SearchEmpty" DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{{ui.backup.searchEmpty}}" Visibility="Collapsed"/>
               <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" LastChildFill="True">
                 <Button x:Name="SummaryButton" DockPanel.Dock="Right" Content="{{ui.triage.back}}"/>
@@ -216,10 +217,11 @@
                 <RadioButton x:Name="DestFolder" GroupName="Destination" IsChecked="True" Content="{{ui.dest.folder}}"/>
                 <StackPanel x:Name="FolderPanel" Margin="28,4,0,0">
                   <TextBlock Style="{StaticResource Hint}" Text="{{ui.dest.folderHint}}"/>
-                  <DockPanel KeyboardNavigation.TabNavigation="Local">
-                    <Button x:Name="FolderBrowse" DockPanel.Dock="Right" Content="{{ui.browse}}" Margin="8,0,0,0" TabIndex="1"/>
-                    <TextBox x:Name="FolderPath" AutomationProperties.Name="{{ui.dest.folder}}" TabIndex="0"/>
-                  </DockPanel>
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBox x:Name="FolderPath" AutomationProperties.Name="{{ui.dest.folder}}"/>
+                    <Button x:Name="FolderBrowse" Grid.Column="1" Content="{{ui.browse}}" Margin="8,0,0,0"/>
+                  </Grid>
                 </StackPanel>
               </StackPanel></Border>
               <Border Style="{StaticResource Card}"><StackPanel>
