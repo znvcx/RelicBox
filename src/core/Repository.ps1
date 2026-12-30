@@ -57,14 +57,29 @@ function Connect-RBDrive {
     if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
     $password = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     $setup = @{ RCLONE_CONFIG = $file; RELICBOX_RCLONE = $password }
-    $null = Invoke-RBTool rclone 'config', 'touch' $setup
-    $result = Invoke-RBTool rclone 'config', 'encryption', 'set', '--password-command', 'cmd /c echo %RELICBOX_RCLONE%' $setup
-    if ($result.ExitCode -ne 0 -or (Get-Content -LiteralPath $file -Raw) -notmatch 'RCLONE_ENCRYPT') { throw (Get-RBText 'drive.encryptionFailed') }
-    [RelicBox.Credentials]::Write('RelicBox:rclone', $password)
-    $result = Invoke-RBTool rclone 'config', 'create', 'relicbox-drive', 'drive', 'scope=drive.file' (Get-RBRcloneEnvironment $DataPath) -TimeoutSeconds 180
-    if ($result.ExitCode -eq 0) { $result = Invoke-RBTool rclone 'lsd', 'relicbox-drive:', '--max-depth', '1' (Get-RBRcloneEnvironment $DataPath) }
-    if ($result.ExitCode -ne 0) { throw (Get-RBText 'drive.failed' (Protect-RBText (($result.Error.Trim() -split "`n")[-1]))) }
-    $script:DriveLocation
+    $done = $false
+    $credWritten = $false
+    try {
+        $touch = Invoke-RBTool rclone 'config', 'touch' $setup
+        if ($touch.ExitCode -ne 0) { throw (Get-RBText 'drive.encryptionFailed') }
+        $result = Invoke-RBTool rclone 'config', 'encryption', 'set', '--password-command', 'cmd /c echo %RELICBOX_RCLONE%' $setup
+        if ($result.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $file) -or (Get-Content -LiteralPath $file -Raw) -notmatch 'RCLONE_ENCRYPT') {
+            throw (Get-RBText 'drive.encryptionFailed')
+        }
+        [RelicBox.Credentials]::Write('RelicBox:rclone', $password)
+        $credWritten = $true
+        $result = Invoke-RBTool rclone 'config', 'create', 'relicbox-drive', 'drive', 'scope=drive.file' (Get-RBRcloneEnvironment $DataPath) -TimeoutSeconds 180
+        if ($result.ExitCode -eq 0) { $result = Invoke-RBTool rclone 'lsd', 'relicbox-drive:', '--max-depth', '1' (Get-RBRcloneEnvironment $DataPath) }
+        if ($result.ExitCode -ne 0) { throw (Get-RBText 'drive.failed' (Protect-RBText (($result.Error.Trim() -split "`n")[-1]))) }
+        $done = $true
+        $script:DriveLocation
+    }
+    finally {
+        if (-not $done) {
+            if ($credWritten) { [RelicBox.Credentials]::Delete('RelicBox:rclone') }
+            if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -ErrorAction Ignore }
+        }
+    }
 }
 
 # --- Disques --------------------------------------------------------------

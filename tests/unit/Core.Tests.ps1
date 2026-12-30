@@ -358,3 +358,41 @@ function Collect {
         $opened.Files.Keys | Should -Not -Contain 'files/UserProfile/ignore.log'
     }
 }
+
+Describe 'Google Drive (Connect-RBDrive)' {
+    It 'lève drive.encryptionFailed si rclone config touch échoue' {
+        $dir = "$TestDrive\drive-touch-fail"
+        InModuleScope RelicBox -Parameters @{ Dir = $dir } {
+            Mock Invoke-RBTool { [pscustomobject]@{ ExitCode = 1; Output = ''; Error = 'erreur touch' } }
+            { Connect-RBDrive $Dir } | Should -Throw "*n'a pas pu être chiffrée*"
+            Test-Path -LiteralPath (Join-Path $Dir 'rclone.conf') | Should -BeFalse
+        }
+    }
+
+    It 'nettoie rclone.conf et l''identifiant si rclone config create échoue' {
+        $dir = "$TestDrive\drive-create-fail"
+        $prev = [RelicBox.Credentials]::Read('RelicBox:rclone')
+        try {
+            InModuleScope RelicBox -Parameters @{ Dir = $dir } {
+                Mock Invoke-RBTool {
+                    param($Tool, $Arguments, $Environment)
+                    if ($Arguments -contains 'touch') {
+                        Set-Content -LiteralPath $Environment.RCLONE_CONFIG -Value '' -Encoding utf8NoBOM
+                        return [pscustomobject]@{ ExitCode = 0; Output = ''; Error = '' }
+                    }
+                    if ($Arguments -contains 'encryption') {
+                        Set-Content -LiteralPath $Environment.RCLONE_CONFIG -Value 'RCLONE_ENCRYPT_V0:' -Encoding utf8NoBOM
+                        return [pscustomobject]@{ ExitCode = 0; Output = ''; Error = '' }
+                    }
+                    [pscustomobject]@{ ExitCode = 1; Output = ''; Error = 'autorisation refusée' }
+                }
+                { Connect-RBDrive $Dir } | Should -Throw '*autorisation refusée*'
+                Test-Path -LiteralPath (Join-Path $Dir 'rclone.conf') | Should -BeFalse
+                [RelicBox.Credentials]::Read('RelicBox:rclone') | Should -BeNullOrEmpty
+            }
+        }
+        finally {
+            if ($prev) { [RelicBox.Credentials]::Write('RelicBox:rclone', $prev) }
+        }
+    }
+}
