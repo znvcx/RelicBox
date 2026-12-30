@@ -200,6 +200,26 @@ Describe 'Configuration' {
     }
 }
 
+Describe 'Restauration de fichiers' {
+    It 'préserve le fichier existant si l''empreinte ne correspond pas' {
+        $path = Join-Path $TestDrive 'reglages.ini'
+        Set-Content -LiteralPath $path -Value 'réglages existants' -NoNewline
+        $expectedHash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+
+        InModuleScope RelicBox -Parameters @{ Path = $path; ExpectedHash = $expectedHash } {
+            $content = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes('contenu altéré'))
+            try {
+                { Write-RBRestoredFile $content $Path $ExpectedHash ([DateTimeOffset]'2026-01-01T00:00:00Z') } |
+                    Should -Throw 'Archive endommagée ou incomplète*'
+            }
+            finally { $content.Dispose() }
+        }
+
+        Get-Content -LiteralPath $path -Raw | Should -BeExactly 'réglages existants'
+        "$path.relicbox-tmp" | Should -Not -Exist
+    }
+}
+
 Describe 'Catalogue de modules' {
     It 'nettoie le dossier temporaire si le téléchargement ou la vérification échoue' {
         $before = @(Get-ChildItem ([IO.Path]::GetTempPath()) -Filter 'relicbox-*' -Directory).FullName
