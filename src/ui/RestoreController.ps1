@@ -43,17 +43,7 @@ function Open-Source {
             param($Path, $Key)
             $shared.Identity = $Key
             $shared.Opened = Open-RBArchive $Path $Key
-            $modules = @{}; $categories = @{}
-            foreach ($m in $options.Module ?? @(Get-RBModule)) { if ($m.Manifest) { $modules[$m.Id] = Get-RBLocalized $m.Manifest.name; $categories[$m.Id] = $m.Manifest.category } }
-            $items = @(foreach ($m in $shared.Opened.Manifest.modules) {
-                    foreach ($i in $m.items) { @{ id = $i.id; name = $i.name; module = $(if ($m.id -ne 'unclassified') { $m.id }); category = $categories[$m.id] ?? 'other'; sensitive = $i.sensitive; defaultSelected = $true } }
-                })
-            $triage = Get-RBTriage $items ($options.Context ?? (New-RBContext))
-            foreach ($i in $items) {
-                $group = if (-not $i.module) { 'settings' } else { $triage[$i.id].Group }
-                if ($group -eq 'skipped') { $group = if ($i.module -in 'winget', 'msstore') { 'software' } else { 'windows' } }
-                [pscustomobject]@{ Id = $i.id; Name = $i.name; Module = $(if ($i.module) { $modules[$i.module] ?? $i.module } else { Get-RBText 'category.unclassified' }); Sensitive = $i.sensitive; Group = $group }
-            }
+            Get-RBRestoreItem $shared.Opened.Manifest ($options.Module ?? @(Get-RBModule)) ($options.Context ?? (New-RBContext))
         } @($path, $key) { param($Output) Show-Opened $Output }
         return
     }
@@ -81,17 +71,7 @@ function Open-Snapshot {
     Start-Work (Get-RBText 'ui.restore.reading') {
         param($Id)
         $shared.Opened = Open-RBSnapshot $shared.Repository $Id
-        $modules = @{}; $categories = @{}
-        foreach ($m in $options.Module ?? @(Get-RBModule)) { if ($m.Manifest) { $modules[$m.Id] = Get-RBLocalized $m.Manifest.name; $categories[$m.Id] = $m.Manifest.category } }
-        $items = @(foreach ($m in $shared.Opened.Manifest.modules) {
-                foreach ($i in $m.items) { @{ id = $i.id; name = $i.name; module = $(if ($m.id -ne 'unclassified') { $m.id }); category = $categories[$m.id] ?? 'other'; sensitive = $i.sensitive; defaultSelected = $true } }
-            })
-        $triage = Get-RBTriage $items ($options.Context ?? (New-RBContext))
-        foreach ($i in $items) {
-            $group = if (-not $i.module) { 'settings' } else { $triage[$i.id].Group }
-            if ($group -eq 'skipped') { $group = if ($i.module -in 'winget', 'msstore') { 'software' } else { 'windows' } }
-            [pscustomobject]@{ Id = $i.id; Name = $i.name; Module = $(if ($i.module) { $modules[$i.module] ?? $i.module } else { Get-RBText 'category.unclassified' }); Sensitive = $i.sensitive; Group = $group }
-        }
+        Get-RBRestoreItem $shared.Opened.Manifest ($options.Module ?? @(Get-RBModule)) ($options.Context ?? (New-RBContext))
     } @($ui.Snapshots.SelectedItem.Value) {
         param($Output)
         Show-Opened $Output

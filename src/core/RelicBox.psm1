@@ -41,7 +41,7 @@ $publicFunctions = @(
     'Get-RBTelemetry', 'Set-RBTelemetry', 'Send-RBTelemetry'
     # Orchestration partagée CLI/UI
     'ConvertTo-RBModuleId', 'Format-RBSize', 'Invoke-RBAnalysis', 'Invoke-RBArchiveBackup',
-    'Format-RBRestorePlan', 'Save-RBRestoreReport'
+    'Get-RBRestoreItem', 'Format-RBRestorePlan', 'Save-RBRestoreReport'
 )
 
 Export-ModuleMember -Function $publicFunctions

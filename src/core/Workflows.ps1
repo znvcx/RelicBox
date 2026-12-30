@@ -81,6 +81,26 @@ function Invoke-RBArchiveBackup {
     New-RBBackup -Module $Module -Config $config -ProfileId $profileId -Path $Path -Known $known -Context $Context -OnProgress $OnProgress -Replace:$Replace -Detections $detections
 }
 
+function Get-RBRestoreItem {
+    <# Éléments d'une sauvegarde ouverte, avec le nom de leur module et leur groupe de tri. #>
+    param(
+        [Parameter(Mandatory)]$Manifest,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Module,
+        $Context = (New-RBContext)
+    )
+    $modules = @{}; $categories = @{}
+    foreach ($m in $Module) { if ($m.Manifest) { $modules[$m.Id] = Get-RBLocalized $m.Manifest.name; $categories[$m.Id] = $m.Manifest.category } }
+    $items = @(foreach ($m in $Manifest.modules) {
+            foreach ($i in $m.items) { @{ id = $i.id; name = $i.name; module = $(if ($m.id -ne $script:LooseModule) { $m.id }); category = $categories[$m.id] ?? 'other'; sensitive = $i.sensitive; defaultSelected = $true } }
+        })
+    $triage = Get-RBTriage $items $Context
+    foreach ($i in $items) {
+        $group = if (-not $i.module) { 'settings' } else { $triage[$i.id].Group }
+        if ($group -eq 'skipped') { $group = if ($i.module -in 'winget', 'msstore') { 'software' } else { 'windows' } }
+        [pscustomobject]@{ Id = $i.id; Name = $i.name; Module = $(if ($i.module) { $modules[$i.module] ?? $i.module } else { Get-RBText 'category.unclassified' }); Sensitive = $i.sensitive; Group = $group }
+    }
+}
+
 function Format-RBRestorePlan {
     param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Plan, [switch]$Detail)
     $lines = @(foreach ($group in $Plan | Group-Object Kind) {

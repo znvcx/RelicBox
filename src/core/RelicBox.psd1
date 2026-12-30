@@ -28,7 +28,7 @@
         'Get-RBSchedule', 'Set-RBSchedule',
         'Get-RBTelemetry', 'Set-RBTelemetry', 'Send-RBTelemetry',
         'ConvertTo-RBModuleId', 'Format-RBSize', 'Invoke-RBAnalysis', 'Invoke-RBArchiveBackup',
-        'Format-RBRestorePlan', 'Save-RBRestoreReport'
+        'Get-RBRestoreItem', 'Format-RBRestorePlan', 'Save-RBRestoreReport'
     )
     CmdletsToExport   = @()
     AliasesToExport   = @()
