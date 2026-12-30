@@ -3,7 +3,28 @@
 function Get-RBConfig {
     param([Parameter(Mandatory)][string]$DataPath)
     $file = Join-Path $DataPath 'config.json'
-    $config = if (Test-Path -LiteralPath $file) { (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable) ?? @{} } else { @{} }
+    $raw = if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Raw -ErrorAction Stop } else { $null }
+    $config = @{}
+    if (-not [string]::IsNullOrWhiteSpace($raw)) {
+        $parsed = $raw | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+        # Anciens formats tolérés : clés de rétention nulles ramenées aux valeurs par défaut avant validation du schéma.
+        if ($parsed -is [System.Collections.IDictionary] -and $parsed['retention'] -is [System.Collections.IDictionary] -and @($parsed['retention'].Values | Where-Object { $null -eq $_ }).Count -gt 0) {
+            $normalized = @{}
+            foreach ($entry in $parsed.GetEnumerator()) { $normalized[$entry.Key] = $entry.Value }
+            $retentionCopy = @{}
+            foreach ($entry in $parsed['retention'].GetEnumerator()) {
+                if ($null -ne $entry.Value) { $retentionCopy[$entry.Key] = $entry.Value }
+            }
+            $normalized['retention'] = $retentionCopy
+            $jsonToValidate = $normalized | ConvertTo-Json -Depth 10
+            $config = $normalized
+        }
+        else {
+            $jsonToValidate = $raw
+            $config = $parsed
+        }
+        $null = Test-Json -Json $jsonToValidate -SchemaFile (Join-Path $script:RepoRoot 'schemas/config.schema.json') -ErrorAction Stop
+    }
     # include et exclude : identifiants « module:clé », « * » accepté. Ils l'emportent sur la case par défaut.
     $retention = @{ daily = 7; weekly = 4; monthly = 6 }
     if ($config['retention']) { foreach ($key in @($retention.Keys)) { if ($null -ne $config.retention[$key] -and $config.retention[$key] -ge 0) { $retention[$key] = [int]$config.retention[$key] } } }
@@ -17,8 +38,7 @@ function Get-RBConfig {
 
 function Save-RBConfig {
     param([Parameter(Mandatory)][string]$DataPath, [Parameter(Mandatory)][hashtable]$Config)
-    $null = New-Item -ItemType Directory -Path $DataPath -Force
-    $Config | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $DataPath 'config.json') -Encoding utf8NoBOM
+    $null = Write-RBTextFileAtomic -Path (Join-Path $DataPath 'config.json') -Content ($Config | ConvertTo-Json)
 }
 
 function Test-RBSelected {

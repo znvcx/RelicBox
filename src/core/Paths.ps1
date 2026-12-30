@@ -118,3 +118,41 @@ function Measure-RBDirectory {
     param([Parameter(Mandatory)][string]$Path)
     [RelicBox.Disk]::Measure($Path, $script:ExcludedDirectories)
 }
+
+function Write-RBTextFileAtomic {
+    <# Écrit dans un fichier provisoire unique du même dossier puis le publie par renommage. #>
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Content,
+        [switch]$NoOverwrite
+    )
+    $fullPath = [IO.Path]::GetFullPath($Path)
+    $folder = Split-Path -Parent $fullPath
+    if ($folder) { $null = New-Item -ItemType Directory -Path $folder -Force }
+    $name = Split-Path -Leaf $fullPath
+    $tmp = Join-Path $folder ".$name.$([guid]::NewGuid().ToString('N')).tmp"
+    $bytes = [Text.UTF8Encoding]::new($false).GetBytes($Content)
+    try {
+        $stream = [IO.FileStream]::new($tmp, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try {
+            $stream.Write($bytes, 0, $bytes.Length)
+            $stream.Flush($true)
+        }
+        finally { $stream.Dispose() }
+        if ($NoOverwrite) {
+            try {
+                [IO.File]::Move($tmp, $fullPath, $false)
+                return $true
+            }
+            catch [IO.IOException] {
+                if (Test-Path -LiteralPath $fullPath) { return $false }
+                throw
+            }
+        }
+        [IO.File]::Move($tmp, $fullPath, $true)
+        return $true
+    }
+    finally {
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction Ignore }
+    }
+}

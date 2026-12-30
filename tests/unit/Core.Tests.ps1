@@ -510,3 +510,54 @@ Describe 'Correctifs issues #16-#29' {
         $json.undoRecipient | Should -Be $recipient
     }
 }
+
+Describe 'Correctifs issues #30-#32' {
+    It 'refuse une configuration invalide comme private="false"' {
+        $dir = Join-Path $TestDrive 'config-invalide'
+        $null = New-Item -ItemType Directory -Path $dir -Force
+        Set-Content -LiteralPath (Join-Path $dir 'config.json') -Value '{"private":"false"}' -Encoding utf8NoBOM
+        { Get-RBConfig $dir } | Should -Throw
+    }
+
+    It 'écrit les fichiers JSON de façon atomique et préserve le premier profile.json' {
+        $dir = Join-Path $TestDrive 'atomic-json'
+        $null = New-Item -ItemType Directory -Path $dir -Force
+        $target = Join-Path $dir 'config.json'
+        Save-RBConfig $dir @{ recipient = $null; destination = 'E:\RelicBox'; include = @(); exclude = @(); sorted = $true; private = $false }
+        (Get-RBConfig $dir).sorted | Should -BeTrue
+        @(Get-ChildItem -LiteralPath $dir -Force -Filter '*.tmp') | Should -BeNullOrEmpty
+
+        $first = Get-RBProfileId $dir
+        $second = Get-RBProfileId $dir
+        $second | Should -Be $first
+
+        InModuleScope RelicBox -Parameters @{ Path = (Join-Path $dir 'profile.json'); Expected = $first } {
+            (Write-RBTextFileAtomic -Path $Path -Content '{"profileId":"autre"}' -NoOverwrite) | Should -BeFalse
+            (Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json).profileId | Should -Be $Expected
+        }
+
+        @(Get-ChildItem -LiteralPath $dir -Force -Filter '*.tmp') | Should -BeNullOrEmpty
+    }
+
+    It 'préserve la version installée d''un module si la mise à jour échoue pendant la copie' {
+        $dest = Join-Path $TestDrive 'modules-installes'
+        $src = New-RBModuleFromTemplate -Id 'mon-test' -Name 'Mon Test' -Path (Join-Path $TestDrive 'modules-src')
+        $v1 = Get-RBModulePreview $src
+        Install-RBModule $src $v1.Hash $dest | Should -Be 'mon-test'
+
+        Set-Content -LiteralPath (Join-Path $src 'module.ps1') -Value '# v2' -Encoding utf8NoBOM
+        $v2 = Get-RBModulePreview $src
+        InModuleScope RelicBox -Parameters @{ Src = $src; Hash = $v2.Hash; Dest = $dest } {
+            Mock Copy-Item {
+                param($LiteralPath, $Destination, $Recurse, $ErrorAction)
+                $null = New-Item -ItemType Directory -Path $Destination -Force
+                Set-Content -LiteralPath (Join-Path $Destination 'module.ps1') -Value '# partiel' -Encoding utf8NoBOM
+                throw 'copie interrompue'
+            }
+            { Install-RBModule $Src $Hash $Dest } | Should -Throw '*copie interrompue*'
+        }
+
+        (Get-RBModulePreview (Join-Path $dest 'mon-test')).Hash | Should -Be $v1.Hash
+        @(Get-ChildItem -LiteralPath $dest -Force -Directory).Name | Should -Be 'mon-test'
+    }
+}

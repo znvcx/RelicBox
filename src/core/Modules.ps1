@@ -22,7 +22,7 @@ function Get-RBModule {
     param([string[]]$Path = @((Join-Path $script:RepoRoot 'modules'), (Get-RBUserModulePath)))
     $seen = @()
     $schema = Join-Path $script:RepoRoot 'schemas/module.schema.json'
-    foreach ($folder in $Path | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ -Directory | Sort-Object Name }) {
+    foreach ($folder in $Path | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ -Directory | Where-Object { $_.Name -notmatch '^\..+\.(staging|backup)$' } | Sort-Object Name }) {
         $errors = @()
         $manifest = $null
         $entry = $null

@@ -1,4 +1,4 @@
-function Read-Json([string]$Path) {
+﻿function Read-Json([string]$Path) {
     try { Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json -AsHashtable } catch { @{} }
 }
 
@@ -50,9 +50,20 @@ function Detect {
         $data = Join-Path $Context.Roots[$browser.root] $browser.path.Replace('/', '\')
         if (-not (Test-Path -LiteralPath $data)) { continue }
         New-RBClaim -Path $data
-        $state = Read-Json (Join-Path $data 'Local State')
-        $profiles = if ($state['profile']) { $state.profile['info_cache'] }
-        if (-not $profiles) { $profiles = @{ Default = @{ name = 'Default' } } }
+        $localStatePath = Join-Path $data 'Local State'
+        $state = @{}
+        if (Test-Path -LiteralPath $localStatePath) {
+            try {
+                $parsed = Get-Content -LiteralPath $localStatePath -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+                if ($parsed -isnot [System.Collections.IDictionary]) { throw 'Format JSON inattendu.' }
+                $state = $parsed
+            }
+            catch {
+                Write-Warning ((Get-RBLocalized @{ fr = '{0} : impossible de lire Local State ({1}).'; en = '{0}: could not read Local State ({1}).' }) -f $browser.name, $_.Exception.Message)
+            }
+        }
+        $profiles = if ($state['profile'] -is [System.Collections.IDictionary]) { $state.profile['info_cache'] }
+        if ($profiles -isnot [System.Collections.IDictionary] -or -not $profiles.Count) { $profiles = @{ Default = @{ name = 'Default' } } }
         foreach ($id in $profiles.Keys | Sort-Object) {
             $path = Join-Path $data $id
             if (-not (Test-Path -LiteralPath $path)) { continue }

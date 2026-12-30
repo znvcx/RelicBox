@@ -40,10 +40,34 @@ function Install-RBModule {
     if ($preview.Hash -ne $Hash) { throw (Get-RBText 'module.changed') }
     $id = $preview.Manifest.id
     if (Test-Path -LiteralPath (Join-Path $script:RepoRoot "modules/$id")) { throw (Get-RBText 'module.exists' $id) }
-    $target = Join-Path $Destination $id
-    if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse }
     $null = New-Item -ItemType Directory -Path $Destination -Force
-    Copy-Item -LiteralPath $preview.Path -Destination $target -Recurse
+    $target = Join-Path $Destination $id
+    $stamp = [guid]::NewGuid().ToString('N')
+    $staging = Join-Path $Destination ".$id.$stamp.staging"
+    $backup = Join-Path $Destination ".$id.$stamp.backup"
+    $hadPrevious = $false
+    try {
+        Copy-Item -LiteralPath $preview.Path -Destination $staging -Recurse -ErrorAction Stop
+        $staged = Get-RBModulePreview $staging
+        if ($staged.Hash -ne $Hash) { throw (Get-RBText 'module.changed') }
+        $hadPrevious = Test-Path -LiteralPath $target
+        if ($hadPrevious) { Move-Item -LiteralPath $target -Destination $backup -ErrorAction Stop }
+        try {
+            Move-Item -LiteralPath $staging -Destination $target -ErrorAction Stop
+        }
+        catch {
+            if ($hadPrevious -and (Test-Path -LiteralPath $backup) -and -not (Test-Path -LiteralPath $target)) {
+                Move-Item -LiteralPath $backup -Destination $target -ErrorAction Ignore
+            }
+            throw
+        }
+        if ($hadPrevious -and (Test-Path -LiteralPath $backup)) {
+            Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction Ignore
+        }
+    }
+    finally {
+        if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction Ignore }
+    }
     Write-RBLog 'module.installed' @{ id = $id; hash = $Hash }
     $id
 }

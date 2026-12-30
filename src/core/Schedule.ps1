@@ -13,8 +13,7 @@ function Get-RBState {
 
 function Save-RBState {
     param([Parameter(Mandatory)][string]$DataPath, [Parameter(Mandatory)][hashtable]$State)
-    $null = New-Item -ItemType Directory -Path $DataPath -Force
-    $State | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $DataPath 'state.json') -Encoding utf8NoBOM
+    $null = Write-RBTextFileAtomic -Path (Join-Path $DataPath 'state.json') -Content ($State | ConvertTo-Json)
 }
 
 function Test-RBOlderThan {

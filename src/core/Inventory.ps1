@@ -6,9 +6,8 @@ function Get-RBProfileId {
     $file = Join-Path $DataPath 'profile.json'
     if (Test-Path -LiteralPath $file) { return (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).profileId }
     $id = [guid]::NewGuid().ToString()
-    $null = New-Item -ItemType Directory -Path $DataPath -Force
-    @{ profileId = $id } | ConvertTo-Json | Set-Content -LiteralPath $file -Encoding utf8NoBOM
-    $id
+    if (Write-RBTextFileAtomic -Path $file -Content (@{ profileId = $id } | ConvertTo-Json) -NoOverwrite) { return $id }
+    (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).profileId
 }
 
 function Get-RBMachine {
@@ -127,9 +126,7 @@ function Export-RBInventory {
     param([Parameter(Mandatory)]$Inventory, [Parameter(Mandatory)][string]$Path)
     $json = $Inventory | ConvertTo-Json -Depth 20
     $null = Test-Json -Json $json -SchemaFile (Join-Path $script:RepoRoot 'schemas/inventory.schema.json') -ErrorAction Stop
-    $folder = Split-Path $Path
-    if ($folder) { $null = New-Item -ItemType Directory -Path $folder -Force }
-    Set-Content -LiteralPath $Path -Value $json -Encoding utf8NoBOM -ErrorAction Stop
+    $null = Write-RBTextFileAtomic -Path $Path -Content $json
 }
 
 function Import-RBInventory {

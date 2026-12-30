@@ -1,4 +1,4 @@
-#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
+﻿#requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5' }
 # Chaque module tourne sur un faux compte : ni le vrai profil ni le vrai registre ne sont lus.
 
 BeforeAll {
@@ -96,6 +96,20 @@ Describe 'browsers' {
         $items[1].Sensitive | Should -BeTrue
         $items[2].Details.extensions[0].name | Should -Be 'Mon extension'
         $items.Path | Should -Not -Match 'Login Data'
+    }
+
+    It 'signale un Local State illisible et conserve la détection de secours de Default' {
+        $data = 'AppData\Local\Google\Chrome\User Data'
+        Add-File "$data\Local State" '{"profile":{'
+        Add-File "$data\Default\Bookmarks" '{}'
+        Add-File "$data\Profile 1\Bookmarks" '{}'
+        $run = Invoke-RBDetect $modules['browsers'] (New-RBContext -Roots $roots)
+        $run.Status | Should -Be 'partial'
+        $run.Messages -join ' ' | Should -Match 'Local State'
+        $run.Items.Key | Should -Contain 'chrome/Default/bookmarks'
+        $ref = @{ modules = @(@{ id = 'browsers'; status = 'ok' }); items = @(@{ id = 'browsers:chrome/Profile 1/bookmarks'; module = 'browsers'; name = 'Chrome (Travail) : favoris'; state = 'detected' }) }
+        $diff = @{ modules = @(@{ id = 'browsers'; status = $run.Status }); items = @() }
+        (Compare-RBInventory $ref $diff).Change | Should -Be 'unknown'
     }
 }
 
