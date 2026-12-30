@@ -28,9 +28,15 @@ function Get-RBModulePreview {
     # -Force : la copie prend aussi les fichiers cachés, ils doivent être montrés et couverts par l'empreinte.
     $files = @(Get-ChildItem -LiteralPath $folder.FullName -Recurse -File -Force | Sort-Object FullName)
     $listing = $files | ForEach-Object { "$($_.FullName.Substring($folder.FullName.Length + 1)):$((Get-FileHash -LiteralPath $_.FullName).Hash)" }
+    # Tout fichier installé est nommé, même quand son contenu ne peut pas être montré.
+    $code = $files | ForEach-Object {
+        $text = if ($_.Extension -in '.ps1', '.psm1', '.psd1', '.json', '.cmd', '.bat', '.vbs') { Get-Content -LiteralPath $_.FullName -Raw }
+        else { Get-RBText 'module.notShown' $_.Length }
+        "### $($_.FullName.Substring($folder.FullName.Length + 1))`n$text"
+    }
     [pscustomobject]@{
         Path = $folder.FullName; Manifest = $json | ConvertFrom-Json -AsHashtable; Hash = Get-RBSha256 ($listing -join "`n")
-        Code = ($files | Where-Object Extension -In '.ps1', '.psm1', '.json' | ForEach-Object { "### $($_.Name)`n$(Get-Content -LiteralPath $_.FullName -Raw)" }) -join "`n`n"
+        Code = $code -join "`n`n"
     }
 }
 

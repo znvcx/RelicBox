@@ -551,6 +551,18 @@ Describe 'Correctifs issues #30-#32' {
         $preview.Hash | Should -Not -Be $before
     }
 
+    It 'signale dans l''aperçu chaque fichier installé, même d''un autre type' {
+        $src = New-RBModuleFromTemplate -Id 'annexes' -Name 'Annexes' -Path (Join-Path $TestDrive 'modules-annexes')
+        $null = New-Item -ItemType Directory -Path (Join-Path $src 'lib')
+        Set-Content -LiteralPath (Join-Path $src 'lib\outil.psd1') -Value '# code-psd1' -Encoding utf8NoBOM
+        Set-Content -LiteralPath (Join-Path $src 'lib\outil.dll') -Value 'contenu-binaire' -Encoding utf8NoBOM
+
+        $code = (Get-RBModulePreview $src).Code
+        $code | Should -Match 'code-psd1'
+        $code | Should -Match ([regex]::Escape('### lib\outil.dll'))
+        $code | Should -Not -Match 'contenu-binaire'
+    }
+
     It 'préserve la version installée d''un module si la mise à jour échoue pendant la copie' {
         $dest = Join-Path $TestDrive 'modules-installes'
         $src = New-RBModuleFromTemplate -Id 'mon-test' -Name 'Mon Test' -Path (Join-Path $TestDrive 'modules-src')

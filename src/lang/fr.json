@@ -110,6 +110,7 @@
   "auto.newItems": "{0} nouveaux éléments attendent votre choix.",
   "auto.addedItems": "{0} nouveautés ajoutées.",
   "auto.failed": "La sauvegarde a échoué. {0}",
+  "module.notShown": "(Contenu non affiché, {0} octets. Ce fichier sera tout de même installé.)",
   "module.badId": "Identifiant de module invalide : {0}",
   "module.exists": "Un module « {0} » existe déjà.",
   "module.changed": "Le module a changé depuis son affichage. Installation refusée.",
