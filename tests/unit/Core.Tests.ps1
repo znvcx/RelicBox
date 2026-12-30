@@ -223,6 +223,50 @@ Describe 'Restauration de fichiers' {
     }
 }
 
+Describe 'Restauration du registre' {
+    It 'rend chaque type de valeur à l''identique après le passage par le manifeste' {
+        InModuleScope RelicBox {
+            $alice = New-RBContext -Roots ([ordered]@{ UserProfile = 'C:\Users\alice' }) -Hkcu 'TestRegistry:\reg-alice'
+            $bob = New-RBContext -Roots ([ordered]@{ UserProfile = 'C:\Users\bob' }) -Hkcu 'TestRegistry:\reg-bob'
+            $source = New-Item 'TestRegistry:\reg-alice\Test' -Force
+            $values = [ordered]@{
+                Binaire      = 'Binary', [byte[]](0, 1, 255)
+                BinaireVide  = 'Binary', [byte[]]@()
+                Entier       = 'DWord', -1
+                Long         = 'QWord', [long]::MaxValue
+                Lignes       = 'MultiString', [string[]]('un', 'C:\Users\alice\x')
+                LigneSeule   = 'MultiString', [string[]]@('seule')
+                Developpable = 'ExpandString', 'C:\Users\alice\bin;%TEMP%'
+                Date         = 'String', '2026-01-02T03:04:05Z'
+            }
+            foreach ($name in $values.Keys) { $null = New-ItemProperty -LiteralPath $source.PSPath -Name $name -PropertyType $values[$name][0] -Value $values[$name][1] }
+
+            $manifest = New-RBManifest ([guid]::NewGuid().ToString()) $alice
+            $manifest.modules = @([ordered]@{ id = 'test'; version = '1.0.0'; dataVersion = 1; status = 'ok'
+                    items = @([ordered]@{ id = 'test:registre'; name = 'registre'; sensitive = $false; entries = @(New-RBRegistryEntry $alice 'Test') })
+                })
+            $read = ConvertFrom-RBManifest ($manifest | ConvertTo-Json -Depth 30) 'test'
+            $context = New-RBRestoreContext ([pscustomobject]@{ Manifest = $read; Files = @{} }) $bob
+            $item = $read.modules[0].items[0]
+
+            $operations = @(Get-RBStandardOperations $context $item)
+            $operations.State | Should -Be (@('create') * $values.Count)
+            foreach ($operation in $operations) { Set-RBRegistryValue $context $operation.Data }
+
+            $restored = Get-Item -LiteralPath 'TestRegistry:\reg-bob\Test'
+            foreach ($name in $values.Keys) {
+                $kind, $expected = $values[$name]
+                if ($name -in 'Lignes', 'Developpable') { $expected = @($expected) -replace 'alice', 'bob' }
+                "$($restored.GetValueKind($name))" | Should -Be $kind -Because $name
+                $actual = $restored.GetValue($name, $null, 'DoNotExpandEnvironmentNames')
+                ConvertTo-Json @($actual) -Compress | Should -BeExactly (ConvertTo-Json @($expected) -Compress) -Because $name
+            }
+            # Une seconde simulation ne doit plus rien avoir à écrire.
+            @(Get-RBStandardOperations $context $item).State | Should -Be (@('same') * $values.Count)
+        }
+    }
+}
+
 Describe 'Catalogue de modules' {
     It 'nettoie le dossier temporaire si le téléchargement ou la vérification échoue' {
         $before = @(Get-ChildItem ([IO.Path]::GetTempPath()) -Filter 'relicbox-*' -Directory).FullName
