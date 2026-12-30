@@ -149,7 +149,12 @@ Describe 'Compte d''origine' {
         @($ui.Items.ItemsSource).Group | Select-Object -Unique | Should -Be 'settings'
         $ui.Search.Text = 'gitconf'
         @($ui.Items.ItemsSource) | Should -HaveCount 1
+        $ui.SearchEmpty.Visibility | Should -Be 'Collapsed'
+        $ui.Search.Text = 'recherche-sans-correspondance'
+        @($ui.Items.ItemsSource) | Should -HaveCount 0
+        $ui.SearchEmpty.Visibility | Should -Be 'Visible'
         $ui.Search.Text = ''; Select-Category '*'
+        $ui.SearchEmpty.Visibility | Should -Be 'Collapsed'
     }
     It 'n''accepte la clé que si elle est recollée' {
         $k = New-KeyWindow $key

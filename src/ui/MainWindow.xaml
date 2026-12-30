@@ -171,6 +171,7 @@
                 <TextBlock Text="{{ui.search}}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <TextBox x:Name="Search" AutomationProperties.Name="{{ui.search}}" TabIndex="0"/>
               </DockPanel>
+              <TextBlock x:Name="SearchEmpty" DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{{ui.backup.searchEmpty}}" Visibility="Collapsed"/>
               <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" LastChildFill="True">
                 <Button x:Name="SummaryButton" DockPanel.Dock="Right" Content="{{ui.triage.back}}"/>
                 <TextBlock x:Name="SelectionText" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0"/>

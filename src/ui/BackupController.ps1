@@ -132,6 +132,7 @@ function Update-Items {
         default { $app.Rows | Where-Object Group -EQ $category }
     }
     $ui.Items.ItemsSource = @($rows | Where-Object { -not $search -or "$($_.Name) $($_.Detail)".Contains($search, [StringComparison]::CurrentCultureIgnoreCase) })
+    $ui.SearchEmpty.Visibility = if ($search -and $ui.Items.Items.Count -eq 0) { 'Visible' } else { 'Collapsed' }
 }
 
 function Update-Selection {

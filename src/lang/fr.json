@@ -211,6 +211,7 @@
   "ui.backup.lastError": "Dernier échec : {0}",
   "ui.backup.categories": "Catégories",
   "ui.backup.newOnly": "Nouveaux",
+  "ui.backup.searchEmpty": "Aucun élément ne correspond à votre recherche dans cette catégorie.",
   "ui.backup.analyze": "Analyser à nouveau",
   "ui.backup.now": "Sauvegarder maintenant",
   "ui.backup.export": "Exporter une archive…",
