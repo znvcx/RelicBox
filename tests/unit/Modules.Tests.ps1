@@ -67,6 +67,24 @@ Describe 'windows-settings' {
 }
 
 Describe 'browsers' {
+    It 'signale un catalogue illisible pendant la détection et la restauration' {
+        $entry = Join-Path $TestDrive 'browsers-module.ps1'
+        Copy-Item -LiteralPath $modules['browsers'].Entry -Destination $entry
+        $module = $modules['browsers'] | Select-Object *
+        $module.Entry = $entry
+        $context = New-RBContext -Roots $roots
+
+        $run = Invoke-RBDetect $module $context
+        $run.Status | Should -Be 'failed'
+        $run.Messages -join ' ' | Should -Match 'browsers\.json'
+
+        $run = Invoke-RBModuleFunction $module 'Restore' @{ Context = $context; Phase = 'Plan'; Items = @() }
+        $run.Error | Should -Match 'browsers\.json'
+
+        Set-Content -LiteralPath (Join-Path $TestDrive 'browsers.json') -Value '{'
+        (Invoke-RBDetect $module $context).Status | Should -Be 'failed'
+    }
+
     It 'lit les profils et traduit le nom des extensions' {
         $data = 'AppData\Local\Google\Chrome\User Data'; $ext = "$data\Default\Extensions\$('a' * 32)\1.0"
         Add-File "$data\Local State" '{"profile":{"info_cache":{"Default":{"name":"Perso"}}}}'

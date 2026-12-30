@@ -41,7 +41,7 @@ function New-FileItem([string]$Key, [string]$Name, [string]$Path, [switch]$Sensi
 
 function Detect {
     param($Context)
-    $catalog = Read-Json (Join-Path $PSScriptRoot 'browsers.json')
+    $catalog = ConvertFrom-Json -InputObject (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'browsers.json') -Raw) -AsHashtable
     $bookmarks = Get-RBLocalized @{ fr = 'favoris'; en = 'bookmarks' }
     $account = Get-RBLocalized @{ fr = 'compte'; en = 'account' }
     $preferences = Get-RBLocalized @{ fr = 'préférences'; en = 'preferences' }
@@ -100,7 +100,7 @@ function Collect {
 
 function Restore {
     param($Context, $Phase, $Items, $Operation)
-    $catalog = Read-Json (Join-Path $PSScriptRoot 'browsers.json')
+    $catalog = ConvertFrom-Json -InputObject (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'browsers.json') -Raw) -AsHashtable
     foreach ($item in $Items) {
         $browserId, $profileId, $part = ($item.id -replace '^browsers:') -split '/', 3
         $entry = $item.entries[0]
