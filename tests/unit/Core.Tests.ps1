@@ -77,6 +77,45 @@ Describe 'Secrets' {
         Protect-RBText (New-RBRecoveryKey) | Should -Be '[masqué]'
         Protect-RBText "AGE-SECRET-KEY-1$('Q' * 58)" | Should -Be '[masqué]'
     }
+    It 'masque en entier <Label>' -ForEach @(
+        @{ Label = 'une valeur entre guillemets avec des espaces'; Text = 'refus : password="abc def ghijkl" pour bob'; Expected = 'refus : [masqué] pour bob' }
+        @{ Label = 'une valeur entre apostrophes'; Text = "token = 'abc def' pour bob"; Expected = '[masqué] pour bob' }
+        @{ Label = 'une valeur JSON avec un guillemet échappé'; Text = '{"password": "abc\"def ghi","user":"bob"}'; Expected = '{"[masqué],"user":"bob"}' }
+        @{ Label = 'une apostrophe doublée'; Text = "secret='ab''cd efghijk' pour bob"; Expected = '[masqué] pour bob' }
+        @{ Label = 'une valeur au guillemet jamais refermé'; Text = "password=`"abcdef ghi`r`nsuite"; Expected = "[masqué]`r`nsuite" }
+        @{ Label = 'un jeton npm'; Text = "échec avec npm_$('a1B2' * 9) pour bob"; Expected = 'échec avec [masqué] pour bob' }
+        @{ Label = 'une clé privée'; Text = "avant -----BEGIN OPENSSH PRIVATE KEY-----`nb3BlbnNzaA`nQUJD`n-----END OPENSSH PRIVATE KEY----- après"; Expected = 'avant [masqué] après' }
+        @{ Label = 'une clé privée tronquée'; Text = "avant -----BEGIN PRIVATE KEY-----`nb3BlbnNzaA"; Expected = 'avant [masqué]' }
+        @{ Label = 'une clé privée entre guillemets'; Text = "secret=`"-----BEGIN PRIVATE KEY-----`nb3BlbnNzaA`n-----END PRIVATE KEY-----`" après"; Expected = '[masqué]" après' }
+        @{ Label = 'un identifiant d''URL qui chevauche une valeur entre apostrophes'; Text = "refus : https://alice:MonSecret42;token='x@example.org/depot"; Expected = 'refus : https[masqué]' }
+        @{ Label = 'deux secrets séparés'; Text = 'token=abcdef123456 puis password="abc def" fin'; Expected = '[masqué] puis [masqué] fin' }
+    ) {
+        Protect-RBText $Text | Should -BeExactly $Expected
+        # Un message passe souvent deux fois par l'expurgation : à l'erreur, puis au journal.
+        Protect-RBText $Expected | Should -BeExactly $Expected
+    }
+    It 'laisse intact <_>' -ForEach 'password="" user="bob"', 'Le jeton a expiré : reconnectez-vous.', 'npm_config_registry est absent' {
+        Protect-RBText $_ | Should -BeExactly $_
+    }
+    It 'n''écrit pas dans le journal <Label> cité par un module en échec' -ForEach @(
+        @{ Label = 'un mot de passe entre guillemets'; Id = 'bavard'; Message = 'refus : password="abc def ghijkl"'; Secret = 'abc|ghijkl' }
+        @{ Label = 'un identifiant d''URL qui chevauche un jeton'; Id = 'bavard-url'; Message = "refus : https://alice:MonSecret42;token='x@example.org/depot"; Secret = 'alice|MonSecret42' }
+        @{ Label = 'un champ préfixé par npm_'; Id = 'bavard-npm'; Message = 'refus : npm_mycompanyproductionAuthToken=MonSecret42'; Secret = 'MonSecret42' }
+    ) {
+        $m = New-TestModule $Id "function Restore { throw '$($Message.Replace("'", "''"))' }"
+        $operation = New-RBOperation module.action @{ id = "${Id}:a"; name = 'a' } 'a'
+        $operation.Module = $Id
+        $previous = InModuleScope RelicBox { $script:LogPath }
+        try {
+            Set-RBLogPath "$TestDrive/journal-$Id"
+            $rows = @(Invoke-RBRestore -Plan @($operation) -Archive @{} -Module @($m) -Context (New-RBContext))
+        }
+        finally { InModuleScope RelicBox -Parameters @{ Previous = $previous } { param($Previous) $script:LogPath = $Previous } }
+        $rows[0].Result | Should -Be 'failed'
+        $log = Get-Content "$TestDrive/journal-$Id/*.jsonl" -Raw
+        $log | Should -Match 'refus : .*\[masqué\]'
+        $log | Should -Not -Match $Secret
+    }
     It 'marque sensible un fichier qui contient un secret, sans empreinte et décoché' {
         $file = "$TestDrive/conf.ini"; Set-Content $file 'password = hunter2hunter2'
         $item = New-RBItem -Key a -Name a -Path $file

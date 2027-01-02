@@ -15,6 +15,12 @@ $script:SecretTextPattern = @(
     '://[^/\s:@]*:[^@\s/]+@'
     '(?im)(_authToken|_password|password|passwd|secret|token|api_?key)["'']?\s*[=:]\s*["'']?[^\s"'']{6,}'
 ) -join '|'
+# Pour l'expurgation seulement : la valeur entière, pas seulement son début. Un guillemet jamais refermé masque jusqu'à la fin de la ligne.
+$script:SecretBlockPattern = @(
+    '(?s:-----BEGIN [A-Z ]*PRIVATE KEY.*?(?:-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|\z))'
+    '(?:_authToken|_password|password|passwd|secret|token|api_?key)["'']?\s*[=:]\s*(?:"(?:""|\\.|[^"\\\r\n])+"?|''(?:''''|\\.|[^''\\\r\n])+''?)'
+    '\bnpm_[A-Za-z0-9]{20,}'
+)
 
 function Test-RBSecretName {
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Name)
@@ -23,7 +29,7 @@ function Test-RBSecretName {
 
 function Test-RBSecretText {
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
-    $Text -match $script:SecretTextPattern
+    ($Text -match $script:SecretTextPattern) -or ($Text -match '\bnpm_[A-Za-z0-9]{20,}')
 }
 
 function Test-RBSecretFolder {
@@ -46,5 +52,13 @@ function Test-RBSecretFolder {
 function Protect-RBText {
     <# Remplace les secrets reconnaissables avant tout affichage ou enregistrement. #>
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
-    $Text -replace $script:SecretTextPattern, '[masqué]'
+    # Chaque motif lit le texte d'origine : un remplacement fait avant les autres pourrait leur cacher un secret qui le chevauche.
+    $found = foreach ($pattern in @($script:SecretTextPattern) + $script:SecretBlockPattern) { [regex]::Matches($Text, $pattern, 'IgnoreCase') }
+    $result = [Text.StringBuilder]::new()
+    $end = 0
+    foreach ($match in $found | Sort-Object Index) {
+        if ($match.Index -ge $end) { $null = $result.Append($Text, $end, $match.Index - $end).Append('[masqué]') }
+        $end = [Math]::Max($end, $match.Index + $match.Length)
+    }
+    $result.Append($Text, $end, $Text.Length - $end).ToString()
 }
